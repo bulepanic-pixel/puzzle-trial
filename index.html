@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>퍼즐 시험판</title>
+<style>
+/* 꾸미지 않는다. 세로 화면, 버튼은 아래쪽 절반 (P3). */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #ddd; }
+#app { position: relative; max-width: 420px; height: 100%; margin: 0 auto; background: #fff; overflow: hidden; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 16px; }
+.screen h1 { font-size: 18px; margin: 0 0 8px; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.stagename { display: flex; align-items: center; gap: 6px; }
+.diff { display: flex; gap: 2px; }   /* S-001 R1-1 */
+.diff svg { height: 22px; width: auto; display: block; }
+.fill { flex: 1; display: flex; align-items: center; justify-content: center; color: #888; }
+.bottom { display: flex; flex-direction: column; gap: 10px; }
+button { font-size: 16px; padding: 14px; border: 1px solid #888; background: #f4f4f4; border-radius: 8px; }
+button.big { font-size: 20px; padding: 20px; }
+button:disabled { opacity: .4; }
+.overlay { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; flex-direction: column; justify-content: flex-end; }
+.overlay .panel { background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; overflow-y: auto; flex: 1; padding-bottom: 8px; }
+.cell { padding: 10px 4px; font-size: 14px; }
+.cell small { display: block; color: #666; font-size: 11px; }
+.toggle { display: flex; justify-content: space-between; }
+.debug { border-style: dashed; color: #a00; }
+.notice { background: #ffd; padding: 8px; border: 1px solid #cc8; }
+.exited { position: absolute; inset: 0; background: #222; color: #eee; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+/* ---- 게임 판 (S-001). 그림 없이 색 칸만 (C2) ---- */
+.gamezone { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
+#board { position: relative; width: 100%; aspect-ratio: 1; max-height: 100%; display: flex; align-items: center; justify-content: center; }
+#board.jolt { animation: jolt .18s; }
+@keyframes jolt { 30% { transform: scale(1.03); } }
+.layer { position: relative; background: #eee; border-radius: 6px; }
+.blk { position: absolute; left: 0; top: 0; border: 3px solid #fff; border-radius: 8px; }
+.cR { background: #e55; } .cG { background: #3b3; } .cB { background: #48e; } .cY { background: #eb3; }
+.wall { background: #555; border-radius: 2px; }
+.crack { background: repeating-linear-gradient(45deg, #888 0 6px, #aaa 6px 12px); border-radius: 2px; }
+.rainbow { background: conic-gradient(#e55, #eb3, #3b3, #48e, #e55); }
+.fixed { box-shadow: inset 0 0 0 4px rgba(0,0,0,.45); border-radius: 2px; }
+.blk.pop { transition: transform .2s, opacity .2s !important; opacity: 0; }
+.scorepop { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-weight: bold; pointer-events: none; animation: rise .7s forwards; }
+.scorepop.t1 { font-size: 20px; } .scorepop.t2 { font-size: 26px; } .scorepop.t3 { font-size: 32px; } .scorepop.t4, .scorepop.t5 { font-size: 40px; }
+@keyframes rise { to { transform: translateY(-40px); opacity: 0; } }
+button.hint { animation: hint 1.6s ease-in-out infinite; }   /* R11: 되돌리기만 부드럽게 강조 */
+@keyframes hint { 50% { background: #ffe9a8; } }
+.intro { position: absolute; inset: 0; user-select: none; touch-action: none; background: rgba(255,255,255,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px; font-size: 18px; }
+.intro small { color: #888; }
+
+/* ---- 힌트 (S-203). 도형·글자만 (C2) ---- */
+.row { display: flex; gap: 10px; }
+.row > button { flex: 1; }
+.hintarrow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; font-weight: bold; color: rgba(0,0,0,.55); text-shadow: 0 0 12px #fff, 0 0 4px #fff; pointer-events: none; animation: hintpulse 1.2s ease-in-out infinite; }
+@keyframes hintpulse { 50% { opacity: .45; } }
+#hintmsg { min-height: 1.4em; text-align: center; font-weight: bold; color: #a60; }
+/* S-006 별 (글자로, 새 그림 없이 C2). 별 수가 많을수록 연출 한 단계씩 */
+.stars { font-size: 44px; letter-spacing: 6px; margin-bottom: 12px; }
+.stars span { display: inline-block; animation: starin .35s backwards; }
+.stars .on { color: #f5b301; } .stars .off { color: #ccc; }
+.stars.s2 .on { text-shadow: 0 0 6px #ffd36b; }
+.stars.s3 .on { text-shadow: 0 0 12px #ffc400; animation: starin .35s backwards, starglow 1.2s 1s infinite; }
+@keyframes starin { from { transform: scale(0); opacity: 0; } 70% { transform: scale(1.3); } }
+@keyframes starglow { 50% { transform: scale(1.12); } }
+.newbest { color: #c60; font-weight: bold; }
+.rswipes { margin-top: 6px; color: #555; font-size: 16px; }   /* S-006 RS2 */
+.rhint { margin-top: 14px; color: #555; font-size: 16px; animation: starin .35s backwards; }   /* S-006 RS3-2 */
+.cstars { display: block; color: #f5b301; font-size: 12px; letter-spacing: 1px; }
+
+/* ---- 아트 A "색종이" 가볍게 적용 (docs/02-art.md, 2026-12-07 임시 선택. 공들이지 않음) ---- */
+html, body { background: #E9E2D4; color: #2A2833; }
+#app { background: #F3EDE2; }
+button { background: #FBF7EF; border: 2px solid #2A2833; border-radius: 6px; color: #2A2833; }
+button.big { background: #2A2833; color: #FBF7EF; }
+.layer { background: #E4D9C6; border-radius: 14px; }
+.blk.art { border: 0; border-radius: 0; background: none !important; box-shadow: none; }
+.blk.art svg { display: block; width: 100%; height: 100%; }
+.mascot svg { display: block; height: 110px; width: auto; margin: 0 auto 10px; }
+.stars .on { color: #F4C04A; }
+.plnotice { font-size: 12px; color: #6E6873; text-align: center; margin-bottom: 10px; }   /* S-204 PL3 */
+/* S-107 판 모양: 판 밖은 그리지 않고 칸마다 판 배경 */
+.layer.shaped { background: none; }
+.floor { position: absolute; background: #E4D9C6; }
+/* S-205 실험실 */
+.labgrid .cell small { font-size: 11px; }
+
+</style>
+</head>
+<body>
+<!-- 웹 시험판. 화면 흐름: docs/01-screen-flow.md. 출시판은 Godot (docs/00-direction.md 9장) -->
+<div id="app"></div>
+<script>
+// 규칙 시뮬레이터 (문서 기준: S-001, S-101, S-103, S-104, S-106). 2026-12-07 줄 → 덩어리 규칙 (방향성 G3). 2026-12-07 점수 = 콤보 통합 (G7, S-001 R5). 규칙이 바뀌면 문서 먼저, 그다음 이 파일.
+// 판 표기: 행은 / 로 구분. . 빈칸, # 벽, % 금 간 벽, R G B Y 블록, r g b y 고정 블록, * 무지개 _ 판 밖(S-107 판 모양, 규칙은 벽과 같음: . 으로만 미끄러지므로 따로 처리 없음)
+// Rules: S-001 + S-101 wall(#) + S-103 fixed(lowercase) + S-104 rainbow(*) + S-106 cracked wall(%)
+// Node(솔버, 도구)와 브라우저(웹 시험판) 양쪽에서 같은 파일을 쓴다. 브라우저에서는 window.Rules.
+(function (root) {
+const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+const BASE_POINTS = 100;   // S-001 튜닝 값 "기본 점수"
+const parse = s => s.split('/').map(r => r.split(''));
+const fmt = b => b.map(r => r.join('')).join('/');
+const isMovable = c => c === '*' || (c >= 'A' && c <= 'Z');
+const isFixed = c => c >= 'a' && c <= 'z';
+const isWall = c => c === '#' || c === '%';
+const isVoid = c => c === '_';   // S-107
+
+function slide(b, d, moves) {
+  const n = b.length, [dr, dc] = DIRS[d];
+  b = b.map(r => r.slice());
+  let moved = false;
+  const idx = [...Array(n).keys()];
+  const rng = (dr === -1 || dc === -1) ? idx : idx.slice().reverse();
+  const order = [];
+  if (dr) for (const r of rng) for (let c = 0; c < n; c++) order.push([r, c]);
+  else for (const c of rng) for (let r = 0; r < n; r++) order.push([r, c]);
+  for (const [r, c] of order) {
+    if (!isMovable(b[r][c])) continue;
+    let rr = r, cc = c;
+    while (rr + dr >= 0 && rr + dr < n && cc + dc >= 0 && cc + dc < n && b[rr + dr][cc + dc] === '.') { rr += dr; cc += dc; }
+    if (rr !== r || cc !== c) { b[rr][cc] = b[r][c]; b[r][c] = '.'; moved = true; if (moves) moves.push([r, c, rr, cc]); }
+  }
+  return [b, moved];
+}
+
+const MIN_GROUP = 3;   // S-001 튜닝 값 "최소 덩어리 크기"
+
+// S-001 R4 덩어리 판정: 같은 색이 상하좌우로 MIN_GROUP개 이상 이어진 덩어리.
+// 고정 블록(S-103)·무지개(S-104)는 임시 구현: 고정 블록은 자기 색으로 끼고 남는다, 무지개는 어떤 색에든 낀다 (스펙 재검토 중, 2026-12-07)
+// 반환: [{ color, cells:[[r,c]...] }]  (cells = 그 덩어리의 모든 칸, 고정 블록 포함)
+function groups(b) {
+  const n = b.length, out = [];
+  const colors = new Set(b.flat().filter(x => isMovable(x) || isFixed(x)).map(x => x === '*' ? '*' : x.toUpperCase()));
+  for (const c of colors) {
+    const match = x => x === '*' || (c !== '*' && (x === c || x === c.toLowerCase()));
+    const seen = b.map(r => r.map(() => false));
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (seen[i][j] || !match(b[i][j])) continue;
+      const g = [[i, j]]; seen[i][j] = true;
+      for (let h = 0; h < g.length; h++) for (const [dr, dc] of Object.values(DIRS)) {
+        const r = g[h][0] + dr, cc = g[h][1] + dc;
+        if (r >= 0 && r < n && cc >= 0 && cc < n && !seen[r][cc] && match(b[r][cc])) { seen[r][cc] = true; g.push([r, cc]); }
+      }
+      // 같은 색이 1개 이상(무지개만의 덩어리는 색 '*'에서만), 지울 블록 1개 이상, 크기 MIN_GROUP 이상
+      const own = g.filter(([r, cc]) => b[r][cc] !== '*').length;
+      if (c !== '*' && !own) continue;
+      if (c === '*' && own) continue;
+      if (!g.some(([r, cc]) => isMovable(b[r][cc]))) continue;
+      if (g.length >= MIN_GROUP) out.push({ color: c, cells: g });
+    }
+  }
+  return out;
+}
+
+// frames: 넘기면 연출용 단계를 채운다. {type:'slide', moves, board} / {type:'clear', k, cells, broken, board}
+function swipe(b, d, frames) {
+  let moved; let mv = frames ? [] : null;
+  [b, moved] = slide(b, d, mv);
+  if (!moved) return [b, null];
+  if (frames) frames.push({ type: 'slide', moves: mv, board: fmt(b) });
+  const steps = []; let k = 0, combo = 0; const n = b.length;
+  while (true) {
+    const gs = groups(b);
+    if (!gs.length) break;
+    k++; const ng = gs.length;
+    const key = new Set(), cleared = [];
+    for (const g of gs) for (const [r, c] of g.cells) if (isMovable(b[r][c]) && !key.has(r * n + c)) { key.add(r * n + c); cleared.push([r, c]); }
+    for (const [r, c] of cleared) b[r][c] = '.';
+    const broken = [];
+    for (const [r, c] of cleared) for (const [dr, dc] of Object.values(DIRS)) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < n && cc >= 0 && cc < n && b[rr][cc] === '%') { b[rr][cc] = '.'; broken.push([rr, cc]); }
+    }
+    const sizes = gs.map(g => g.cells.length), colors = gs.map(g => g.color);
+    // R5: 한 스와이프 안에서 지워지는 덩어리마다 콤보 +1 (동시·연쇄 구분 없음). m번째 덩어리 = 기본 점수 × m
+    let points = 0; for (let i = 0; i < ng; i++) points += BASE_POINTS * ++combo;
+    steps.push({ k, n: ng, combo, sizes, colors, points, cells: cleared, broken });
+    if (frames) frames.push({ type: 'clear', k, n: ng, combo, points, cells: cleared, broken, board: fmt(b) });
+    mv = frames ? [] : null;
+    [b] = slide(b, d, mv);
+    if (frames && mv.length) frames.push({ type: 'slide', moves: mv, board: fmt(b) });
+  }
+  return [b, steps];
+}
+
+const cleared = b => !b.flat().some(isMovable);
+
+
+// S-001 R11 막힘 판정: 색 c의 (블록 + 같은 색 고정 + 무지개) 수가 최소 덩어리 크기보다 적으면 막힘
+function stuck(b) {
+  const cells = b.flat();
+  const rainbow = cells.filter(x => x === "*").length;
+  const colors = new Set(cells.filter(x => x >= "A" && x <= "Z"));
+  const res = [];
+  for (const c of colors) {
+    const count = cells.filter(x => x.toUpperCase() === c).length + rainbow;
+    if (count < MIN_GROUP) res.push({ color: c, count, rainbow, need: MIN_GROUP });
+  }
+  if (!colors.size && rainbow && rainbow < MIN_GROUP) res.push({ color: "*", count: rainbow, rainbow, need: MIN_GROUP });
+  return res;
+}
+
+const api = { parse, fmt, swipe, groups, cleared, stuck, isMovable, isFixed, isWall, isVoid, MIN_GROUP };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Rules = api;
+
+// 명령줄: node tools/sim.js "<판>" <방향들>   예) node tools/sim.js "RRR./...R/..../...." U
+if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
+  const [s, seq = ""] = process.argv.slice(2);
+  let b = parse(s); let total = 0;
+  for (const d of seq) { let st; [b, st] = swipe(b, d); if (st) total += st.reduce((a, x) => a + x.points, 0);
+    console.log(d, fmt(b), JSON.stringify(st)); }
+  console.log("score", total, "stuck", JSON.stringify(stuck(b)), cleared(b) ? "CLEAR" : "");
+}
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+</script>
+<script>
+// 임시 스테이지 데이터 — 솔버/생성기(S-202)가 만든 출시 데이터로 바뀌기 전까지만 쓴다.
+// 덩어리 규칙(2026-12-07, 같은 색 3개 이상)으로 무작위 판을 만들고 전체 탐색해 고름. 난이도 구간은 S-202 튜닝 값.
+//   min = 최소 스와이프, dead = 막힘 상태 비율, L2/L3 = 한 덩어리씩 / 여러 덩어리 길 점수 (null = 그 길 없음)
+//   공통: 벽·기믹 없음, 시작 판에 지워질 덩어리·막힘 없음, 회전·반사·색 바꿈으로 같은 판 없음
+//   점수: 콤보 통합(2026-12-07) — 한 스와이프에서 m번째로 지운 덩어리 100×m
+//   별 기준(S-006 RS3-1, 2026-12-08): minSwipes 최소 스와이프, starScore 최소 수 길 중 최고 점수, starCombos 그 길의 콤보 묶음(큰 순, 결과 힌트 RS3-2)
+//   maxScore: 모든 길 중 최고 점수 (참고, 별에 쓰지 않음)
+//   15개 모두 dead 0 (어떤 순서로 밀어도 막히지 않음), 첫 수 4방향 모두 풀림
+//   balance 검토 반영(2026-12-07): 1·2·7·8·9·14 교체. 옛 14번 'R...G/..R../G.B../G.B../R...B'(400)은 16번 후보
+// 101번 이후는 이 목록을 반복한다 (시험판 전용).
+window.TEMP_STAGES = [
+  // ── 구간 1 "쉬움, 기믹 없음" (1~15) ──
+  // 1~3 튜토리얼 (L1 면제)
+  // 1: min 1. 위·아래는 미끄러지기만, 좌·우는 연쇄로 다 지워짐 (100+200)
+  { board: '...R/GR../GR../...G', maxScore: 300, minSwipes: 1, starScore: 300, starCombos: [2], intro: '스와이프하면 모든 블록이 끝까지 미끄러집니다' },
+  // 2: min 1. 좌·우는 한 덩어리만 지워짐 (L2 200 / L3 300)
+  { board: '...G/.RR./RG../..G.', maxScore: 300, minSwipes: 1, starScore: 300, starCombos: [2], intro: '같은 색 블록이 3개 이상 붙으면 지워집니다' },
+  // 3: min 1, L2 200 / L3 300
+  { board: 'G..G/...G/...R/.RR.', maxScore: 300, minSwipes: 1, starScore: 300, starCombos: [2], intro: '여러 덩어리를 한 번에 지우면 별을 더 받습니다' },
+  // 4~5: 한 색 6개. min 1
+  { board: 'GG.G/.RR./G.G./..RG', maxScore: 600, minSwipes: 1, starScore: 600, starCombos: [3] },
+  { board: 'GG.G/.RR./R..G/.G.G', maxScore: 600, minSwipes: 1, starScore: 600, starCombos: [3] },
+  // 6~8: 2색. min 2. 셋 다 구조가 다름, 8은 처음으로 한 수 준비가 필요
+  { board: '...R/...R/G.G./R.G.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
+  { board: '.RG./.RG./...R/...G', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
+  { board: 'R.G./..../R.R./G.G.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
+  // 9~11: 3색 처음. min 2. 9: L2 300 / 최고 600
+  { board: 'R.BG/RG../...G/RBB.', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },
+  { board: '..../BGRR/B.GG/.B.R', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },
+  { board: 'GRR./G.B./.GB./BR..', maxScore: 400, minSwipes: 2, starScore: 400, starCombos: [2, 1] },
+  // 12: 5×5 처음, 2색. min 2
+  { board: 'RG.../.G.../...../G...R/...R.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
+  // 13: 4×4 3색. min 3
+  { board: '..R./...B/.GRG/BGRB', maxScore: 400, minSwipes: 3, starScore: 300, starCombos: [1, 1, 1] },
+  // 14~15: 5×5 3색. min 3. 14: L2 300 / 최고 600 (13→15 사이 난이도)
+  { board: 'BR.B./...../G.R.B/R..../.GG..', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [3] },
+  { board: 'RRB../...../...B./R.G.G/..B.G', maxScore: 400, minSwipes: 3, starScore: 300, starCombos: [1, 1, 1] },
+  // ── 16~100: balance 생성·자동 선별 (S-202 SG6, 구간표 1~100, 2026-12-07). 시드·지표 원본: balance 산출 stages16-100.json ──
+  // ── 16~20 회복 ──
+  { board: '.R.G/BB.G/R.GB/..R.', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },   // 16: min 2, T1, 무작위 1
+  { board: '.G.../..RGR/G.RG./G..../....G', maxScore: 400, minSwipes: 2, starScore: 400, starCombos: [2, 1] },   // 17: min 2, T1, 무작위 1
+  { board: '....G/...R./..GRG/..G../G.RG.', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },   // 18: min 2, T1, 무작위 1
+  { board: '.RBG/G.G./..B./.BRR', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 19: min 3, T1, 무작위 1
+  { board: 'B...B/...../.GGR./G...R/RB...', maxScore: 600, minSwipes: 2, starScore: 400, starCombos: [2, 1] },   // 20: min 2, T1, 무작위 1
+  // ── 21~29 상승 ──
+  { board: 'B..G./..GB./...R./R..B./.R.G.', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 21: min 3, T2, 무작위 0.922, 처음 막힐 수 있는 판
+  { board: 'G.B../.BG.B/R..G./B.R.R/..B.B', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 22: min 3, T2, 무작위 0.899
+  { board: 'B.R./..GR/G.BG/.B.R', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 23: min 3, T2, 무작위 0.903
+  { board: '..B../G.GR./R..../BGBRB/.B..B', maxScore: 1000, minSwipes: 2, starScore: 1000, starCombos: [4] },   // 24: min 2, T2, 무작위 0.898
+  { board: 'GGBR/..../BG../B.RR', maxScore: 400, minSwipes: 2, starScore: 400, starCombos: [2, 1] },   // 25: min 2, T2, 무작위 0.901
+  { board: 'BB..G/RG..R/..G../B..../...R.', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 26: min 3, T2, 무작위 0.85
+  { board: 'BG.B./...GR/.B..R/.RGB./B...B', maxScore: 700, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 27: min 3, T2, 무작위 0.85
+  { board: 'R..../..G.B/RG..R/G.B.B/.....', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 28: min 3, T2, 무작위 0.85
+  { board: '.GGR/BRB./.GR./...B', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [3] },   // 29: min 4, T2, 무작위 0.85
+  // ── 30 어려운 판 ──
+  { board: 'R..../BR.GB/B...G/R..../B.BBG', maxScore: 500, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1], hard: true },   // 30: min 4, T2, 무작위 0.823, 어려운 판
+  // ── 31~35 회복 ──
+  { board: 'R.B.../B..G.B/.....G/R...../....../..G..R', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 31: min 3, T1, 무작위 1, 6×6 처음
+  { board: '.GR.../B...../R.G.B./....B./.R..../B.BG.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 32: min 3, T2, 무작위 0.92
+  { board: '..BG./B.G../R.B.R/G..B./B.R.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 33: min 3, T2, 무작위 0.922
+  { board: '.B.R../...B../....../G....R/.RBG../..G...', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 34: min 3, T2, 무작위 0.917
+  { board: 'B..B./G..B./R..GB/BB.../.GRR.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 35: min 3, T2, 무작위 0.917
+  // ── 36~44 상승 ──
+  { board: '....B./R.R.../...B../.GB..B/B.RG../GB....', maxScore: 1000, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 36: min 3, T2, 무작위 0.75, 동시 3덩어리
+  { board: '.B.../...R./..B../.R.G./.GRBG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 37: min 3, T2, 무작위 0.821
+  { board: '..B..B/.....G/R..B../B...../B.R.GR/.BG...', maxScore: 500, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 38: min 3, T2, 무작위 0.82
+  { board: '...GB/GB.../.GB.R/.BR.B/B.R..', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 39: min 3, T2, 무작위 0.819
+  { board: 'BB...G/GR.R../....../R.G.../....../B.....', maxScore: 400, minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 40: min 4, T2, 무작위 0.821
+  { board: 'BG.B./B..B./R...G/GR.B./B...R', maxScore: 500, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1] },   // 41: min 4, T2, 무작위 0.74
+  { board: '....BG/...R../R.G.../B....G/.B...R/......', maxScore: 600, minSwipes: 4, starScore: 300, starCombos: [1, 1, 1] },   // 42: min 4, T2, 무작위 0.74
+  { board: '.B..../...G../B...../.GRBR./.....B/.G.BRB', maxScore: 700, minSwipes: 4, starScore: 700, starCombos: [3, 1] },   // 43: min 4, T2, 무작위 0.741
+  { board: 'B.GR./..BG./R..../.R..B/BGB.B', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [2, 2] },   // 44: min 4, T2, 무작위 0.737
+  // ── 45 어려운 판 ──
+  { board: 'B...G./....../GB..BG/BR..../..B.R./RB....', maxScore: 500, minSwipes: 4, starScore: 500, starCombos: [2, 1, 1], hard: true },   // 45: min 4, T3, 무작위 0.55, 어려운 판
+  // ── 46~50 회복 ──
+  { board: '.B.../G..../GR.../..R../B.BRG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 46: min 3, T2, 무작위 0.953
+  { board: '....G./....../R.G..R/.B..RB/....../..G..B', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 47: min 3, T2, 무작위 0.953
+  { board: '..GGB/...../.B..G/....R/R.B.R', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 48: min 3, T2, 무작위 0.953
+  { board: 'B..RB./RG..../...B.B/B...../..G.../B...GR', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 49: min 3, T2, 무작위 0.953
+  { board: 'B..B./....B/GR.GR/R.BG./B..B.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 50: min 3, T2, 무작위 0.951
+  // ── 51~57 벽 소개·적응 ──
+  { board: '...../...G./G...R/.G.../.RR.#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2], intro: '벽은 움직이지 않습니다. 블록은 벽 앞에서 멈춥니다' },   // 51: min 2, T1, 무작위 1, E1 벽 소개
+  { board: '..##../.R..../.....G/..RG../R...../G.....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 52: min 3, T2, 무작위 0.991
+  { board: '...GG/#RG../R#G../.R.../#....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 53: min 3, T2, 무작위 0.945
+  { board: '.R..R/#G.../G..../R#.../....G', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 54: min 3, T1, 무작위 1
+  { board: '..#.G./....G./..R#../..R#.R/.G..../......', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 55: min 4, T2, 무작위 1
+  { board: 'G#.../R.G../G...R/...../R..##', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 56: min 4, T2, 무작위 1
+  { board: '#G..../....../....R./.#..R./.....#/#G..RG', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 57: min 4, T2, 무작위 1
+  // ── 58~64 상승 ──
+  { board: '##G###/##.G##/GG..../RR.R../##..##/##..##', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 58: min 4, T2, 무작위 0.75
+  { board: 'R..G#/#..G./R..#R/.G.../.G...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 59: min 4, T2, 무작위 0.718
+  { board: '.G.G./.#R../..#G./R.R#./##...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 60: min 4, T2, 무작위 0.815
+  { board: '#...R#/..R.../....#./RG..../...GG./#.G..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 61: min 4, T2, 무작위 0.847
+  { board: '....../.....G/.R...#/R....#/.G.G../.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 62: min 4, T2, 무작위 0.957
+  { board: 'R..../.G.#./R.##G/.#.../..R.G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 63: min 4, T2, 무작위 0.969
+  { board: '...R#G/....R./....../.G.#../..G.R./..#...', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 64: min 4, T2, 무작위 1
+  // ── 65 어려운 판 ──
+  { board: '#.....#/......G/......./.R...../.#...../RRG..G./#.G...#', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2], hard: true },   // 65: min 4, T3, 무작위 0.52, 어려운 판
+  // ── 66~70 모양 판 (회복) ──
+  { board: '##...#/#R..../.....R/..G.../R..G.#/..G.##', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 66: min 2, T1, 무작위 1, 테두리 벽 모양 판
+  { board: '###.../###.../###.../...G.G/..R.R./.G.R.G', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 67: min 2, T2, 무작위 0.889
+  { board: '###RRG/###.../###.../G...../....../.GR...', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 68: min 2, T2, 무작위 0.9
+  { board: '#GG.#/R..R./...../...../#G.R#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 69: min 2, T2, 무작위 0.917
+  { board: '#....#/G...../.G..R./....../R...R#/#G...#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 70: min 2, T2, 무작위 0.9
+  // ── 71~79 상승 ──
+  { board: 'R.#...R/.G....G/G....../##...../......./.....R./.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 71: min 4, T2, 무작위 0.951
+  { board: '..#.../....R./..G.../..G.#G/.....R/.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 72: min 4, T2, 무작위 1
+  { board: '.R..##/..G.../....#R/RG#..G/..#.../#.....', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 73: min 4, T2, 무작위 1
+  { board: 'R...../....../....#./.G.#../R.RG../.#...G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 74: min 4, T2, 무작위 1
+  { board: '#...G./..RG.#/#....#/.R.#.G/....R./#.#..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 75: min 4, T2, 무작위 1
+  { board: '.R...#/.#..#./....../#.GG../...RG./.R..G.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 76: min 4, T3, 무작위 0.5
+  { board: '.###.../...R.../......./G....../......G/....#R./...R..G', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 77: min 4, T2, 무작위 1
+  { board: 'G..#../#..#../...#.#/R.#..R/.G...R/.G..#.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 78: min 4, T2, 무작위 1
+  { board: '...R.G./...#..#/#.R..../..#.GG./...#.../R....../.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 79: min 4, T2, 무작위 1
+  // ── 80 어려운 판 ──
+  { board: '##RG##/##..##/...G.G/G....R/##.###/##.R##', maxScore: 300, minSwipes: 6, starScore: 200, starCombos: [1, 1], hard: true },   // 80: min 6, T4, 무작위 0.342, 어려운 판
+  // ── 81~87 4색 소개·적응 ──
+  { board: '.BY../YY.../.RB../.GR.G/RB.G.', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 81: min 3, T1, 무작위 1, 4색 처음
+  { board: 'G.Y../G.G../Y..YR/R..../BRBB.', maxScore: 500, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 82: min 3, T2, 무작위 0.93
+  { board: '....Y/B.Y.R/.Y.../RR.G./.GBGB', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 83: min 3, T2, 무작위 0.93
+  { board: 'R.B../.R.GY/.G.B./BYGY./R....', maxScore: 1000, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 84: min 3, T2, 무작위 0.93
+  { board: '.R.YY/YG.GR/YR.../B.BG./YB..Y', maxScore: 800, minSwipes: 4, starScore: 800, starCombos: [3, 1, 1] },   // 85: min 4, T2, 무작위 0.86
+  { board: '...YB/.R.R./YGYY./BGRGB/...YY', maxScore: 900, minSwipes: 4, starScore: 900, starCombos: [3, 2] },   // 86: min 4, T2, 무작위 0.86
+  { board: '.GYR./...../Y..../GBR.Y/B.RGB', maxScore: 700, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1] },   // 87: min 4, T2, 무작위 0.86
+  // ── 88~94 상승 ──
+  { board: '.YYRG/YB.G./R..YG/YB.RB/..Y..', maxScore: 700, minSwipes: 5, starScore: 500, starCombos: [1, 1, 1, 1, 1] },   // 88: min 5, T3, 무작위 0.75
+  { board: 'YBRG./B.R.B/R..../GY.Y./..G..', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [2, 2] },   // 89: min 4, T2, 무작위 0.75
+  { board: 'BG.RG/Y.YBR/G...Y/..Y.Y/B.YR.', maxScore: 600, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1] },   // 90: min 4, T2, 무작위 0.75
+  { board: '.B.../RYB../.R.Y./B.G.R/YG.G.', maxScore: 500, minSwipes: 4, starScore: 500, starCombos: [2, 1, 1] },   // 91: min 4, T3, 무작위 0.583
+  { board: 'BYY.G/YRB.B/YG..Y/R..Y./R.G..', maxScore: 900, minSwipes: 4, starScore: 900, starCombos: [3, 2] },   // 92: min 4, T3, 무작위 0.6
+  { board: '..R../GYBG./...GR/.Y.BR/..YB.', maxScore: 700, minSwipes: 4, starScore: 600, starCombos: [2, 2] },   // 93: min 4, T3, 무작위 0.596
+  { board: 'B..YR/.GYG./YBY.Y/.R.GY/..RB.', maxScore: 800, minSwipes: 4, starScore: 800, starCombos: [3, 1, 1] },   // 94: min 4, T3, 무작위 0.6
+  // ── 95 어려운 판 ──
+  { board: '.BG.Y/BYR../RY.../Y.YGR/YBG..', maxScore: 700, minSwipes: 5, starScore: 700, starCombos: [2, 2, 1], hard: true },   // 95: min 5, T4, 무작위 0.25, 어려운 판, 한 방향만 정답
+  // ── 96~100 회복 ──
+  { board: '....../GY.BY./B.Y.../..BR../..R.R./GG....', maxScore: 700, minSwipes: 2, starScore: 700, starCombos: [3, 1] },   // 96: min 2, T1, 무작위 1, 6×6 4색 처음
+  { board: '..B.Y/..YRY/RB.G./BR..G/G....', maxScore: 1000, minSwipes: 2, starScore: 1000, starCombos: [4] },   // 97: min 2, T2, 무작위 0.9
+  { board: 'B...../...RY./BRG.BY/...R../Y.G.../.G....', maxScore: 600, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 98: min 3, T2, 무작위 0.9
+  { board: '...../..GB./.RYBG/.GY.Y/.RR.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 99: min 3, T2, 무작위 0.9
+  { board: '....../G..G.Y/..R.Y./.R.B.R/.....B/...GBY', maxScore: 500, minSwipes: 4, starScore: 500, starCombos: [2, 1, 1] },   // 100: min 4, T2, 무작위 0.9
+];
+window.TEMP_FIXTURES = {
+  'FX-CHAIN': 'RR../G.../.GR./RRG.',
+  // 아래 둘은 줄 규칙 시절 기믹 픽스처. 기믹 스펙(S-103, S-106) 재검토 때 다시 만든다
+  'FX-FIXED-CHAIN': 'rRR./...R/.RR./...R',
+  'FX-CRACK-CHAIN': 'R.RG/R.R%/RR../.%.R',
+};
+
+</script>
+<script>
+// S-205 실험실 판 — S-107 판 모양 (_ = 판 밖). 생성·선별: 모양 틀 16종 × 무작위 배치, 솔버 전체 탐색 (2026-12-08).
+// 조건: 풀림, 시작에 지워질 덩어리·막힘 없음, 최소 2수 이상, 티어 T1~T4 (S-202 기준), 상태 3만 개 이하,
+//   빈 공간을 칸으로 바꾼 판과 지표가 다름 (모양이 풀이에 영향), 회전·반사·색 바꿈 중복 없음.
+// 모양마다 대표 1 (T2~T3 중심) + 후보가 많은 모양에서 1 더. 막힘 비율 0.6 넘는 판은 빼되 호리병 3종은 가장 덜 막히는 것을 남김.
+// hard = T4 또는 막힘 비율 0.6 초과 (난이도 덩이 2마리, S-001 R1-1). 순서: 쉬운 판 먼저.
+window.LAB_STAGES = [
+  { board: 'G.____/.RR___/R.GB__/__.GB./___.B./____..', name: '계단', minSwipes: 4, starScore: 300, starCombos: [1, 1, 1] },   // 실험 1: 3색×3, T2, 무작위 1.00, 막힘 0.00, 상태 66, 빈 공간 없으면 최소 2·무작위 1
+  { board: '__B.__/__..__/_.RR../R....G/..B.../.G.BG.', name: '병', minSwipes: 4, starScore: 300, starCombos: [1, 1, 1] },   // 실험 2: 3색×3, T2, 무작위 1.00, 막힘 0.00, 상태 5314, 빈 공간 없으면 최소 4·무작위 0.72
+  { board: '......./.R...../..___../.G___../..___../.R..G../...G.R.', name: '고리', minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 실험 3: 2색×3, T2, 무작위 1.00, 막힘 0.00, 상태 288, 빈 공간 없으면 최소 2·무작위 0.5
+  { board: 'B....../....BB./_____../.G....R/.R...../.._____/...GGR.', name: '굽은 길', minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 실험 4: 3색×3, T2, 무작위 0.99, 막힘 0.00, 상태 2785, 빈 공간 없으면 최소 2·무작위 0.96
+  { board: '.G..G../_.G..._/__...__/___.___/__..R__/_.R..._/.....R.', name: '모래시계', minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 실험 5: 2색×3, T2, 무작위 0.83, 막힘 0.53, 상태 30, 빈 공간 없으면 최소 1·무작위 1
+  { board: 'G..___/...___/..B___/.RRG../.G...R/B....B', name: 'ㄱ자', minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 실험 6: 3색×3, T2, 무작위 0.83, 막힘 0.06, 상태 2020, 빈 공간 없으면 최소 6·무작위 0.33
+  { board: 'BB.___/...___/...B../.G..R./___G../___RRG', name: '쌍둥이 방', minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 실험 7: 3색×3, T2, 무작위 0.77, 막힘 0.03, 상태 17044, 빈 공간 없으면 최소 2·무작위 1
+  { board: '.R.R.../......G/_____../....G../......./.._____/G.....R', name: '굽은 길', minSwipes: 5, starScore: 300, starCombos: [2] },   // 실험 8: 2색×3, T3, 무작위 1.00, 막힘 0.00, 상태 2174, 빈 공간 없으면 최소 2·무작위 1
+  { board: 'GG.___/..B___/..GR../B..B../___.../___R.R', name: '쌍둥이 방', minSwipes: 5, starScore: 400, starCombos: [2, 1] },   // 실험 9: 3색×3, T3, 무작위 0.73, 막힘 0.02, 상태 19551, 빈 공간 없으면 최소 3·무작위 0.7
+  { board: '_....._/_....._/_....._/___.___/_R.G.R_/_...R._/_.GG.._', name: '호리병', minSwipes: 2, starScore: 200, starCombos: [1, 1], hard: true },   // 실험 10: 2색×3, T3, 무작위 0.67, 막힘 0.63, 상태 51, 빈 공간 없으면 최소 2·무작위 1
+  { board: '.R.___/...___/...___/.....B/R.G.RB/G.BG..', name: 'ㄱ자', minSwipes: 5, starScore: 300, starCombos: [1, 1, 1] },   // 실험 11: 3색×3, T3, 무작위 0.63, 막힘 0.06, 상태 1885, 빈 공간 없으면 최소 2·무작위 0.5
+  { board: '..__GR/..__../..G..R/....../..__../..__GR', name: 'H자', minSwipes: 2, starScore: 300, starCombos: [2] },   // 실험 12: 2색×3, T3, 무작위 0.58, 막힘 0.43, 상태 14, 빈 공간 없으면 최소 2·무작위 1
+  { board: '.R__../.R__.G/..__.G/..__../...G.R/.G.R..', name: 'U자', minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 실험 13: 2색×4, T3, 무작위 0.54, 막힘 0.27, 상태 111, 빈 공간 없으면 최소 2·무작위 0.33
+  { board: '....../..R..G/G.__.R/..__R./..G.../R..G..', name: '도넛', minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 실험 14: 2색×4, T3, 무작위 0.52, 막힘 0.56, 상태 54, 빈 공간 없으면 안 풀림
+  { board: 'RR..__/.G.G__/__..R./__...R/G...__/..G.__', name: '지그재그', minSwipes: 4, starScore: 300, starCombos: [2] },   // 실험 15: 2색×4, T3, 무작위 0.50, 막힘 0.32, 상태 899, 빈 공간 없으면 최소 2·무작위 0.5
+  { board: '___.___/__.R.__/_...RG_/G.RR.../_G...G_/__G..__/___R___', name: '마름모', minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 실험 16: 2색×5, T3, 무작위 0.50, 막힘 0.33, 상태 6, 빈 공간 없으면 안 풀림
+  { board: '__...__/__...__/G..G.../.R...../.....R./__..R__/__.G.__', name: '십자', minSwipes: 3, starScore: 300, starCombos: [2] },   // 실험 17: 2색×3, T3, 무작위 0.50, 막힘 0.47, 상태 30, 빈 공간 없으면 최소 2·무작위 0.5
+  { board: '_______/.R._.../..._.../...RG../.R._.G./..._..G/_______', name: '누운 호리병', minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 실험 18: 2색×3, T3, 무작위 0.42, 막힘 0.53, 상태 19, 빈 공간 없으면 최소 2·무작위 1
+  { board: '__.G__/__G.__/_...../G...R./.....R/GR..R.', name: '병', minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 실험 19: 2색×4, T3, 무작위 0.42, 막힘 0.21, 상태 14, 빈 공간 없으면 최소 2·무작위 0.33
+  { board: '_....._/_....._/__R.G__/___R.__/__...__/_R...._/_..G.G_', name: '넓은 호리병', minSwipes: 3, starScore: 200, starCombos: [1, 1], hard: true },   // 실험 20: 2색×3, T4, 무작위 0.26, 막힘 0.73, 상태 196, 빈 공간 없으면 최소 1·무작위 1
+];
+
+</script>
+<script>
+/* 아트 시안 3안의 SVG를 코드로 그린다. 브라우저(index.html)와 node(export.js)가 같이 쓴다.
+ * 모든 그림은 단색 도형만 (그라데이션·흐림·래스터 없음) — Godot으로 그대로 옮길 수 있게.
+ * 타일은 100×100 단위로 그린다. 판 표기: R Y G B = 블록, 소문자 = 고정 블록, * 무지개, # 벽, % 금 간 벽, . 빈칸 */
+(function (root) {
+  'use strict';
+  const svg = (w, h, inner, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra}>${inner}</svg>`;
+  const at = (x, y, s, inner) => `<g transform="translate(${x} ${y}) scale(${s / 100})">${inner}</g>`;
+  const starPts = (cx, cy, R, r) => {
+    const p = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R;
+      p.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1));
+    }
+    return p.join(' ');
+  };
+  // 계단 모서리 사각형 (C안: 픽셀 한 칸 깎기)
+  const step = (x0, y0, x1, y1, c) => `M${x0 + c} ${y0}H${x1 - c}V${y0 + c}H${x1}V${y1 - c}H${x1 - c}V${y1}H${x0 + c}V${y1 - c}H${x0}V${y0 + c}H${x0 + c}Z`;
+  // 비트맵(문자열 배열) → 칸 사각형
+  const bits = (rows, size, fill, ox = 0, oy = 0, inset = 0) => {
+    let s = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '1') s += `<rect x="${ox + x * size + inset}" y="${oy + y * size + inset}" width="${size - inset * 2}" height="${size - inset * 2}" fill="${fill}"/>`;
+    }));
+    return s;
+  };
+
+  /* 데모 판 (5×5). 같은 색 3개 이상 붙은 곳이 없도록 (지워지기 직전/직후 상태) */
+  const DEMO = ['RR.#Y', 'GB..Y', 'G%..B', 'YR*.B', 'YgB.R'];
+
+  /* ================= A. 색종이 ================= */
+  const A = (() => {
+    const P = {
+      bg: '#F3EDE2', board: '#E4D9C6', slot: '#EBE2D3', ink: '#2A2833', sub: '#6E6873', paper: '#FBF7EF',
+      R: '#E8603F', Y: '#F4C04A', G: '#1F5A3E', B: '#3D63B8', kraft: '#A88962', kraftD: '#8A6D49', shadow: 'rgba(42,40,51,.22)',
+    };
+    // 구멍(오려 낸 기호). 구멍으로 판 색이 보인다
+    const sym = (K, cx, cy, s, fill) => {
+      const k = s;
+      if (K === 'R') return `<circle cx="${cx}" cy="${cy}" r="${15 * k}" fill="${fill}"/>`;
+      if (K === 'Y') return `<polygon points="${cx},${cy - 17 * k} ${cx + 18 * k},${cy + 14 * k} ${cx - 18 * k},${cy + 14 * k}" fill="${fill}"/>`;
+      if (K === 'G') return `<rect x="${cx - 20 * k}" y="${cy - 12 * k}" width="${40 * k}" height="${8 * k}" rx="${4 * k}" fill="${fill}"/><rect x="${cx - 20 * k}" y="${cy + 4 * k}" width="${40 * k}" height="${8 * k}" rx="${4 * k}" fill="${fill}"/>`;
+      if (K === 'B') return `<polygon points="${cx},${cy - 18 * k} ${cx + 18 * k},${cy} ${cx},${cy + 18 * k} ${cx - 18 * k},${cy}" fill="${fill}"/>`;
+      return '';
+    };
+    const lifted = fill => `<rect x="9" y="10" width="86" height="86" rx="4" fill="${P.shadow}"/><rect x="5" y="5" width="86" height="86" rx="4" fill="${fill}"/>`;
+    const flat = fill => `<rect x="7" y="7" width="86" height="86" rx="4" fill="${fill}"/>`;
+    const tile = k => {
+      if (k === '#') return `<rect x="5" y="5" width="90" height="90" rx="3" fill="${P.kraft}" stroke="${P.kraftD}" stroke-width="3"/>`;
+      if (k === '%') return tile('#') + `<path d="M5 36 L30 48 L46 30 L64 58 L95 62" fill="none" stroke="${P.bg}" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round"/><circle cx="5" cy="36" r="6" fill="${P.board}"/><circle cx="95" cy="62" r="6" fill="${P.board}"/>`;
+      if (k === '*') return lifted(P.paper) + sym('R', 29, 29, .5, P.R) + sym('Y', 67, 30, .5, P.Y) + sym('G', 29, 67, .5, P.G) + sym('B', 67, 67, .5, P.B);
+      const K = k.toUpperCase();
+      if (k !== K) { // 고정: 그림자 없이 납작 + 압정 4개
+        const pin = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="${P.ink}"/>`;
+        return flat(P[K]) + sym(K, 50, 50, 1, P.board) + pin(19, 19) + pin(81, 19) + pin(19, 81) + pin(81, 81);
+      }
+      return lifted(P[K]) + sym(K, 48, 48, 1, P.board);
+    };
+    const boardBg = (n, p) => `<rect x="0" y="0" width="${n * 100 + 2 * p}" height="${n * 100 + 2 * p}" rx="22" fill="${P.board}"/>`;
+    const slot = () => `<rect x="7" y="7" width="86" height="86" rx="4" fill="${P.slot}"/>`;
+
+    // 마스코트 "덩이": 같은 색 세 칸 = 최소 덩어리. 포즈 = 세 칸 배치, 표정 = 맨 앞 칸 얼굴
+    const POSES = { L: { cells: [[0, 0], [0, 1], [1, 1]], face: 0 }, I: { cells: [[0, 0], [0, 1], [0, 2]], face: 0 }, rest: { cells: [[0, 0], [1, 0], [2, 0]], face: 2 } };
+    const face = (expr, cx, cy) => {
+      const ink = P.ink, ex = 9, ey = cy - 3;
+      const eyes = {
+        base: `<ellipse cx="${cx - ex}" cy="${ey}" rx="3.4" ry="4.8" fill="${ink}"/><ellipse cx="${cx + ex}" cy="${ey}" rx="3.4" ry="4.8" fill="${ink}"/>`,
+        happy: [cx - ex, cx + ex].map(x => `<path d="M${x - 5} ${ey + 2} Q${x} ${ey - 6} ${x + 5} ${ey + 2}" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`).join(''),
+        curious: `<ellipse cx="${cx - ex + 3}" cy="${ey - 2}" rx="3.4" ry="4.8" fill="${ink}"/><ellipse cx="${cx + ex + 3}" cy="${ey - 3}" rx="3" ry="4.2" fill="${ink}"/>`,
+        sleep: [cx - ex, cx + ex].map(x => `<path d="M${x - 5} ${ey + 1} H${x + 5}" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`).join(''),
+      }[expr];
+      const mouth = {
+        base: `<path d="M${cx - 5} ${cy + 9} Q${cx} ${cy + 13} ${cx + 5} ${cy + 9}" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`,
+        happy: `<path d="M${cx - 7} ${cy + 7} Q${cx} ${cy + 17} ${cx + 7} ${cy + 7} Z" fill="${ink}"/>`,
+        curious: `<path d="M${cx + 1} ${cy + 10} H${cx + 7}" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`,
+        sleep: `<circle cx="${cx}" cy="${cy + 10}" r="2.4" fill="${ink}"/>`,
+      }[expr];
+      return eyes + mouth;
+    };
+    const mascot = (expr = 'base', pose = 'L') => {
+      const u = 44, o = 4, ps = POSES[pose];
+      const w = Math.max(...ps.cells.map(c => c[0])) + 1, h = Math.max(...ps.cells.map(c => c[1])) + 1;
+      let s = ps.cells.map(([x, y]) => `<rect x="${o + x * u + 4}" y="${o + y * u + 5}" width="${u}" height="${u}" fill="${P.shadow}"/>`).join('');
+      s += ps.cells.map(([x, y]) => `<rect x="${o + x * u}" y="${o + y * u}" width="${u}" height="${u}" fill="${P.R}"/>`).join('');
+      // 이음매: 세 칸이 붙은 덩어리임을 보인다
+      for (let i = 0; i < ps.cells.length; i++) for (let j = i + 1; j < ps.cells.length; j++) {
+        const [a, b] = [ps.cells[i], ps.cells[j]];
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) continue;
+        if (a[0] === b[0]) { const y = o + Math.max(a[1], b[1]) * u; s += `<path d="M${o + a[0] * u + 6} ${y} H${o + a[0] * u + u - 6}" stroke="rgba(0,0,0,.2)" stroke-width="2"/>`; }
+        else { const x = o + Math.max(a[0], b[0]) * u; s += `<path d="M${x} ${o + a[1] * u + 6} V${o + a[1] * u + u - 6}" stroke="rgba(0,0,0,.2)" stroke-width="2"/>`; }
+      }
+      const [fx, fy] = ps.cells[ps.face];
+      s += face(expr, o + fx * u + u / 2, o + fy * u + u / 2);
+      return svg(w * u + o * 2 + 4, h * u + o * 2 + 5, s);
+    };
+    const star = on => on
+      ? svg(100, 100, `<polygon points="${starPts(53, 56, 44, 19)}" fill="${P.shadow}"/><polygon points="${starPts(50, 52, 44, 19)}" fill="${P.Y}"/>`)
+      : svg(100, 100, `<polygon points="${starPts(50, 52, 42, 18)}" fill="none" stroke="${P.sub}" stroke-width="3.5" stroke-dasharray="7 6" stroke-linejoin="round"/>`);
+    const ic = d => svg(100, 100, d, 'fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"');
+    const icon = {
+      pause: ic('<path d="M37 26V74M63 26V74"/>'),
+      undo: ic('<path d="M38 28L20 46L38 64M20 46H62A18 18 0 0 1 62 82H44"/>'),
+      hint: ic('<path d="M42 50H80M64 34L80 50L64 66"/><circle cx="22" cy="50" r="7" fill="currentColor" stroke="none"/>'),
+    };
+    const appIcon = () => svg(120, 120, `<rect width="120" height="120" rx="26" fill="${P.bg}"/>` + at(24, 15, 100, mascotInner('happy', 'L', 78)));
+    function mascotInner(expr, pose, size) { // 아이콘용: viewBox 없이 그룹으로
+      const m = mascot(expr, pose); const vb = m.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+      const sc = size / Math.max(+vb[1], +vb[2]);
+      return `<g transform="scale(${sc * 100 / 100})">${m.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`;
+    }
+    return { id: 'A', P, tile, boardBg, slot, pad: 18, mascot, star, icon, appIcon,
+      expressions: [['base', 'L', '기본'], ['happy', 'I', '기쁨 (★★★, 쭉 뻗기)'], ['curious', 'L', '갸웃 (결과 힌트)'], ['sleep', 'rest', '쉼 (일시정지·메인)']],
+      resultMascot: ['happy', 'L'] };
+  })();
+
+  /* ================= B. 굵은 기호 ================= */
+  const B = (() => {
+    const P = { bg: '#F1EFEA', board: '#FFFFFF', ink: '#151515', sub: '#55534E', R: '#E8402E', Y: '#FFC814', G: '#0E5A3A', B: '#3A78F0', white: '#FFFFFF' };
+    const sym = (K, s = 1) => {
+      const t = v => 50 + (v - 50) * s;
+      if (K === 'R') return `<rect x="${t(29)}" y="${t(29)}" width="${42 * s}" height="${42 * s}" fill="${P.ink}"/>`;
+      if (K === 'Y') return `<polygon points="${t(50)},${t(22)} ${t(80)},${t(74)} ${t(20)},${t(74)}" fill="${P.ink}"/>`;
+      if (K === 'B') return `<circle cx="50" cy="50" r="${22 * s}" fill="${P.white}"/>`;
+      if (K === 'G') return `<rect x="${t(23)}" y="${t(42)}" width="${54 * s}" height="${16 * s}" fill="${P.white}"/><rect x="${t(42)}" y="${t(23)}" width="${16 * s}" height="${54 * s}" fill="${P.white}"/>`;
+      return '';
+    };
+    const tile = k => {
+      if (k === '#') return `<rect width="100" height="100" fill="${P.ink}"/>`;
+      if (k === '%') return tile('#') + `<path d="M22 0 L40 30 L30 46 L60 66 L50 100 M40 30 L64 22" fill="none" stroke="${P.white}" stroke-width="6" stroke-linejoin="miter"/>`;
+      if (k === '*') return `<rect width="50" height="50" fill="${P.R}"/><rect x="50" width="50" height="50" fill="${P.Y}"/><rect y="50" width="50" height="50" fill="${P.G}"/><rect x="50" y="50" width="50" height="50" fill="${P.B}"/><circle cx="50" cy="50" r="15" fill="${P.white}" stroke="${P.ink}" stroke-width="6"/>`;
+      const K = k.toUpperCase();
+      if (k !== K) return `<rect width="100" height="100" fill="${P[K]}"/><rect x="11" y="11" width="78" height="78" fill="none" stroke="${P.ink}" stroke-width="12"/>` + sym(K, .72);
+      return `<rect width="100" height="100" fill="${P[K]}"/>` + sym(K);
+    };
+    const boardBg = (n, p) => `<rect width="${n * 100 + 2 * p}" height="${n * 100 + 2 * p}" fill="${P.ink}"/><rect x="${p}" y="${p}" width="${n * 100}" height="${n * 100}" fill="${P.board}"/>`;
+    const boardFg = (n, p) => { let s = ''; for (let i = 1; i < n; i++) s += `<path d="M${p + i * 100} ${p}V${p + n * 100}M${p} ${p + i * 100}H${p + n * 100}" stroke="${P.ink}" stroke-width="6"/>`; return s; };
+    const slot = () => '';
+
+    // 마스코트 "버티": 벽 한 칸이 일어선 것. 모두 미끄러질 때 혼자 안 움직인다
+    const mascot = (expr = 'base', pose = 'stand') => {
+      const W = P.white, I = P.ink;
+      const eyes = {
+        base: `<circle cx="35" cy="42" r="11" fill="${W}"/><circle cx="65" cy="42" r="11" fill="${W}"/><circle cx="35" cy="43" r="5.5" fill="${I}"/><circle cx="65" cy="43" r="5.5" fill="${I}"/>`,
+        calm: `<path d="M25 41Q35 50 45 41M55 41Q65 50 75 41" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="square"/>`,
+        happy: `<path d="M25 46L35 36L45 46M55 46L65 36L75 46" fill="none" stroke="${W}" stroke-width="5"/><path d="M39 60H61Q61 74 50 74Q39 74 39 60Z" fill="${W}"/>`,
+        look: `<circle cx="35" cy="42" r="11" fill="${W}"/><circle cx="65" cy="42" r="11" fill="${W}"/><circle cx="39" cy="38" r="5.5" fill="${I}"/><circle cx="69" cy="38" r="5.5" fill="${I}"/><path d="M44 66H58" stroke="${W}" stroke-width="5"/>`,
+      }[expr];
+      const body = `<rect x="10" y="8" width="80" height="80" rx="6" fill="${I}"/><rect x="24" y="86" width="16" height="16" fill="${I}"/><rect x="60" y="86" width="16" height="16" fill="${I}"/>` + eyes;
+      const rot = pose === 'lean' ? `rotate(8 76 102)` : expr === 'look' ? 'rotate(-5 24 102)' : '';
+      return svg(100, 106, `<g transform="${rot}">${body}</g>`);
+    };
+    const star = on => svg(100, 100, `<polygon points="${starPts(50, 53, 44, 19)}" fill="${on ? P.Y : P.white}" stroke="${P.ink}" stroke-width="7" stroke-linejoin="miter"/>`);
+    const ic = d => svg(100, 100, d, 'fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"');
+    const icon = {
+      pause: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor"><rect x="26" y="22" width="16" height="56"/><rect x="58" y="22" width="16" height="56"/></svg>',
+      undo: ic('<path d="M38 30L22 46L38 62M22 46H62V80H42"/>'),
+      hint: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor"><rect x="14" y="42" width="16" height="16"/><polygon points="40,42 62,42 62,26 88,50 62,74 62,58 40,58"/></svg>',
+    };
+    const appIcon = () => svg(120, 120, `<rect width="120" height="120" rx="26" fill="${P.Y}"/>` + at(18, 16, 84, mascot('base').replace(/^<svg[^>]*>|<\/svg>$/g, '')));
+    return { id: 'B', P, tile, boardBg, boardFg, slot, pad: 10, mascot, star, icon, appIcon,
+      expressions: [['base', 'stand', '기본'], ['calm', 'stand', '평온 (일시정지·메인)'], ['happy', 'stand', '기쁨 (★★★)'], ['look', 'stand', '갸웃 (결과 힌트)'], ['base', 'lean', '포즈: 기대기']],
+      resultMascot: ['happy', 'stand'] };
+  })();
+
+  /* ================= C. 칸 (판이 웃는다) ================= */
+  const C = (() => {
+    const P = { bg: '#1B1F2B', panel: '#141823', edge: '#2E3548', off: '#3E4760', slot: '#242A3A', text: '#F2EADB', sub: '#8C93A8',
+      R: '#FF6A55', Y: '#FFE04A', G: '#2FD9C0', B: '#3D7BFF', wall: '#4A5470', wallD: '#323A50', mark: 'rgba(20,24,35,.5)' };
+    // 블록 무늬도 5×5 칸으로 (모든 것이 판의 칸)
+    const PAT = { R: [[2, 2]], Y: [[2, 1], [1, 2], [3, 2], [2, 3]], G: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], B: [[1, 1], [2, 1], [3, 1], [1, 3], [2, 3], [3, 3]] };
+    const pat = (K, fill) => PAT[K].map(([x, y]) => `<rect x="${(6 + x * 17.6 + 2.6).toFixed(1)}" y="${(6 + y * 17.6 + 2.6).toFixed(1)}" width="12.4" height="12.4" fill="${fill}"/>`).join('');
+    const tile = k => {
+      if (k === '#') return `<path d="${step(6, 6, 94, 94, 8)}" fill="${P.wall}"/><path d="M6 50H94M50 6V50M28 50V94M72 50V94" stroke="${P.wallD}" stroke-width="6"/>`;
+      if (k === '%') return tile('#') + [[3, 0], [3, 1], [2, 2], [1, 3], [1, 4], [2, 3]].map(([x, y]) => `<rect x="${6 + x * 17.6}" y="${6 + y * 17.6}" width="17.6" height="17.6" fill="${P.panel}"/>`).join('');
+      if (k === '*') return `<path d="${step(6, 6, 49, 49, 6)}" fill="${P.R}"/><path d="${step(51, 6, 94, 49, 6)}" fill="${P.Y}"/><path d="${step(6, 51, 49, 94, 6)}" fill="${P.G}"/><path d="${step(51, 51, 94, 94, 6)}" fill="${P.B}"/>`;
+      const K = k.toUpperCase();
+      if (k !== K) return `<path d="${step(6, 6, 94, 94, 8)}" fill="${P[K]}"/><path d="${step(15, 15, 85, 85, 4)}" fill="none" stroke="${P.mark}" stroke-width="9"/>` + pat(K, P.mark);
+      return `<path d="${step(6, 6, 94, 94, 8)}" fill="${P[K]}"/>` + pat(K, P.mark);
+    };
+    const boardBg = (n, p) => { const W = n * 100 + 2 * p; return `<path d="${step(3, 3, W - 3, W - 3, 14)}" fill="${P.panel}" stroke="${P.edge}" stroke-width="6"/>`; };
+    const slot = () => `<path d="${step(8, 8, 92, 92, 6)}" fill="${P.slot}"/>`;
+
+    // 마스코트 "판이": 5×5 판 자체. 표정 = 켜진 칸 데이터 (그림이 아님)
+    const FACES = {
+      base: ['00000', '01010', '00000', '01110', '00000'],
+      smile: ['00000', '01010', '00000', '10001', '01110'],
+      joy: ['00000', '11011', '00000', '10001', '01110'],
+      curious: ['00000', '00101', '00000', '00110', '00000'],
+      sleep: ['00000', '00000', '11011', '00000', '00100'],
+    };
+    const faceBoard = (expr, lit = P.text) => {
+      const n = 5, p = 14, W = n * 100 + 2 * p;
+      let s = boardBg(n, p);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) s += at(p + x * 100, p + y * 100, 100, FACES[expr][y][x] === '1' ? `<path d="${step(8, 8, 92, 92, 6)}" fill="${lit}"/>` : slot());
+      return { s, W };
+    };
+    const mascot = (expr = 'base', pose = 'flat') => {
+      const { s, W } = faceBoard(expr);
+      const rot = pose === 'tiltL' ? `rotate(-8 ${W / 2} ${W / 2})` : pose === 'tiltR' ? `rotate(8 ${W / 2} ${W / 2})` : '';
+      return svg(W + 60, W + 60, `<g transform="translate(30 30) ${rot}">${s}</g>`);
+    };
+    const STAR = ['000010000', '000010000', '000111000', '111111111', '011111110', '001111100', '001101100', '011000110', '010000010'];
+    const star = on => svg(90, 90, bits(STAR, 10, on ? P.Y : P.off));
+    const pix = rows => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 70" fill="currentColor">${bits(rows, 10, 'currentColor')}</svg>`;
+    const icon = {
+      pause: pix(['0000000', '0110110', '0110110', '0110110', '0110110', '0110110', '0000000']),
+      undo: pix(['0010000', '0110000', '1111110', '0110001', '0010001', '0000001', '0011110']),
+      hint: pix(['0000000', '0000100', '0000110', '1101111', '0000110', '0000100', '0000000']),
+    };
+    const appIcon = () => { const { s, W } = faceBoard('smile'); return svg(120, 120, `<rect width="120" height="120" rx="26" fill="${P.bg}"/><g transform="translate(14 14) scale(${92 / W})">${s}</g>`); };
+    return { id: 'C', P, tile, boardBg, slot, pad: 14, mascot, star, icon, appIcon, FACES,
+      expressions: [['base', 'flat', '기본'], ['smile', 'flat', '웃음 (클리어 순간 판)'], ['joy', 'flat', '신남 (★★★)'], ['curious', 'tiltR', '갸웃 (결과 힌트, 기울기)'], ['sleep', 'flat', '잠 (일시정지·메인)']],
+      resultMascot: ['smile', 'flat'] };
+  })();
+
+  /* 공통: 판 그리기 */
+  const board = (c, rows = DEMO) => {
+    const n = rows.length, p = c.pad, W = n * 100 + 2 * p;
+    let s = c.boardBg(n, p);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const k = rows[y][x];
+      s += at(p + x * 100, p + y * 100, 100, c.slot());
+      if (k !== '.') s += at(p + x * 100, p + y * 100, 100, c.tile(k));
+    }
+    if (c.boardFg) s += c.boardFg(n, p);
+    return svg(W, W, s);
+  };
+  const tileSvg = (c, k) => svg(100, 100, (c.id === 'B' ? '' : c.slot()) + c.tile(k));
+
+  const api = { A, B, C, board, tileSvg, DEMO, svg };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ART = api;
+})(this);
+
+</script>
+<script>
+// S-204 기록 주소 — GitHub Pages 빌드 전용 (node tools/bundle.js pages). Claude 아티팩트 빌드는 playlog-config.js(빈 주소)를 쓴다.
+window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8CEmRXzBRrOF02jXU-LDVGEqb1gGuKTpFrilQ/formResponse', entry: 'entry.888095527' };
+
+</script>
+<script>
+// S-204 플레이 기록 수집 (웹 시험판 전용, Godot판에는 없음). 게임 로그(app.js log)를 지켜보고 판마다 1줄을 보낸다.
+(() => {
+  const cfg = window.PLAYLOG || {};
+  if (!cfg.url || !cfg.entry) return;                                   // 주소가 비면 꺼짐 (PL3·PL4)
+  const V = '2026-12-07';
+  const rid = () => Math.random().toString(36).slice(2, 10);
+  let pid; try { pid = localStorage.getItem('playlog_pid') || (localStorage.setItem('playlog_pid', pid = rid()), pid); } catch { pid = rid(); }
+  const sid = rid(), tries = {};
+  let rec = null, screen = 'SC1', since = null;                         // since = 게임 화면을 보기 시작한 시각
+  const watching = () => screen === 'SC3' && document.visibilityState === 'visible';
+  const tick = () => { if (rec && since != null) { rec.ms += performance.now() - since; } since = rec && watching() ? performance.now() : null; };
+  function send(end, extra = {}) {
+    if (!rec) return; tick();
+    const row = { v: V, pid, sid, stage: rec.stage, end, sec: Math.round(rec.ms / 100) / 10, swipes: rec.swipes, undos: rec.undos, hints: rec.hints, stuck: rec.stuck, tries: rec.tries, ...extra };
+    rec = null; since = null;
+    window.qa?.logs?.push({ spec: 'S-204', ev: 'playlog_send', ...row }); console.log('[S-204] playlog_send', JSON.stringify(row));
+    const body = new URLSearchParams({ [cfg.entry]: JSON.stringify(row) });
+    try {
+      if (end === 'leave' && navigator.sendBeacon) navigator.sendBeacon(cfg.url, body);
+      else fetch(cfg.url, { method: 'POST', mode: 'no-cors', body }).catch(() => {});   // 결과를 기다리지 않음 (PL4)
+    } catch { /* 막힌 곳에서는 조용히 실패 */ }
+  }
+  window.onGameLog = (spec, ev, f) => {
+    if (ev === 'stage_start') {
+      if (rec) send('restart');
+      tries[f.stage] = (tries[f.stage] || 0) + 1;
+      rec = { stage: f.stage, ms: 0, swipes: 0, undos: 0, hints: 0, stuck: 0, tries: tries[f.stage] }; since = null; tick();
+    } else if (!rec) return;
+    else if (ev === 'move') rec.swipes++;
+    else if (ev === 'undo') rec.undos++;
+    else if (ev === 'hint_request') rec.hints++;
+    else if (ev === 'stuck') rec.stuck++;
+    else if (ev === 'result_enter') send('clear', { stars: f.stars, combos: f.combos });
+    if (ev === 'screen_change') {
+      tick(); screen = f.to; tick();
+      if (rec && (f.to === 'SC2' || f.to === 'SC7') && (f.from === 'SC3' || f.from === 'SC4')) send('quit');
+    }
+  };
+  document.addEventListener('visibilitychange', tick);
+  addEventListener('pagehide', () => send('leave'));
+})();
+
+</script>
+<script>
+// 웹 시험판. 화면 ID와 이동은 docs/01-screen-flow.md, 화면별 규칙은 docs/specs/ 를 따른다.
+// 진행: 뼈대(완료) → 게임 화면 S-001 채움(이 파일) → 결과·저장 등 나머지 채움.
+// 게임 규칙은 tools/sim.js(window.Rules)를 그대로 쓴다. 솔버와 같은 코드다 (S-202 SG1).
+(() => {
+  'use strict';
+  const R = window.Rules;
+  const STAGES = window.TEMP_STAGES;     // 임시 데이터 (S-202 출시 데이터 전까지)
+  const LAST_STAGE = 100;                // S-006 튜닝 값
+  const T = {                            // 튜닝 값 (S-001 4장). 연출 시간은 "플레이로 조정" 항목의 시작값
+    minSwipePct: 5,                      // 스와이프 최소 거리, 화면 너비 %
+    slideMs: 110,                        // 미끄러짐 한 번
+    clearMs: 220,                        // 줄 삭제 효과
+    clearEndMs: 500,                     // 클리어 연출 후 결과로
+    hintBudgetMs: 1000,                  // S-203 탐색 시간 상한 (초기 제안값)
+    star2Slack: 2,                       // S-006 별 2개 여유 수 (2026-12-08, 밸런스 검토 전)
+  };
+
+  // ---- 로그: [스펙ID] 이벤트 {필드} — qa.logs 에도 쌓는다 ----
+  const logs = [];
+  const log = (spec, ev, fields = {}) => { logs.push({ spec, ev, ...fields }); console.log(`[${spec}] ${ev} ${JSON.stringify(fields)}`); window.onGameLog?.(spec, ev, fields); };   // onGameLog: S-204 시험판 기록
+
+  // ---- 상태 ----
+  const state = {
+    screen: null,
+    unlocked: 1, best: {},
+    saved: null,             // 하던 판 { stage, dirs } (S-201 SV1. 지금은 메모리, 저장 채우기에서 기기에 씀)
+    options: { vibration: true, sfx: true, bgm: true },
+    game: null,              // 아래 newGame 참고
+    result: null, settingsFrom: null, confirm: false, exited: false,
+    anim: { on: true, speed: 1 },
+  };
+  const allCleared = () => state.best[LAST_STAGE] !== undefined;
+  // S-205 실험실: 실험 판 번호 = 1000 + 실험 번호 (본편과 분리)
+  const LAB = window.LAB_STAGES || [], LAB_BASE = 1000;
+  const isLab = n => n > LAB_BASE;
+  const stageData = n => n === 0 ? null : isLab(n) ? LAB[n - LAB_BASE - 1] : STAGES[(n - 1) % STAGES.length];
+  const stageLabel = n => n === 0 ? '테스트 판' : isLab(n) ? `실험 ${n - LAB_BASE}` : `Stage ${n}`;
+  // S-006 RS3-1 (2026-12-08): ★★★ 최소 수 + 별 3개 점수, ★★ 최소 수 + 여유 이내, ★ 그 밖의 클리어. 테스트 판(0)은 별 없음
+  const starsFor = (stage, swipes, score) => {
+    const d = stage === 0 ? null : stageData(stage); if (!d) return null;
+    return swipes <= d.minSwipes && score >= d.starScore ? 3 : swipes <= d.minSwipes + T.star2Slack ? 2 : 1;
+  };
+  const mascotHtml = (expr, pose) => window.ART ? `<div class="mascot">${ART.A.mascot(expr, pose)}</div>` : '';   // 마스코트 "덩이" (docs/02-art.md)
+  const starText = s => '★'.repeat(s) + '☆'.repeat(3 - s);
+  // S-006 RS3-2 결과 힌트: 수가 많으면 수 힌트, 수가 맞으면 이번 판 묶음 P와 별 3개 묶음 T를 큰 순으로 앞에서부터 비교
+  function resultHint(stage, swipes, played, hadBefore, stars) {
+    if (!hadBefore || stars == null || stars > 2) return null;
+    const d = stageData(stage), target = d.starCombos;
+    if (swipes > d.minSwipes) return { kind: 'swipes', text: `이 판은 ${d.minSwipes}수로 깰 수 있어요` };
+    if (!target?.length) return null;
+    const P = played.filter(c => c > 0).sort((a, b) => b - a), Tg = [...target].sort((a, b) => b - a);
+    for (let i = 0; i < Tg.length; i++) if ((P[i] || 0) < Tg[i])
+      return i === 0 ? { kind: 'top', text: `이 판은 콤보 x${Tg[0]}까지 만들 수 있어요` } : { kind: 'more', text: '콤보를 한 번 더 만들 수 있어요' };
+    return null;
+  }
+
+  // ---- 화면 이동 ----
+  function go(to) {
+    const from = state.screen;
+    if (from === 'SC3' && to !== 'SC3') { finishAnim('screen'); cancelHint(to === 'SC4' ? 'pause' : 'screen'); }   // S-004 PS1: 연출을 끝내고 판을 확정
+    state.screen = to; state.confirm = false;
+    log('S-001', 'screen_change', { from, to });
+    render();
+  }
+
+  // ---- 게임 (S-001) ----
+  function newGame(stage, board, source) {
+    const b = board;
+    state.game = {
+      stage, start: b, board: b, score: 0,
+      hist: [],              // 되돌리기용 { board, score } (R7)
+      dirs: [],              // 처음 배치부터의 방향 목록 (S-201 SV1)
+      combos: [],            // 스와이프마다 콤보 수, 되돌리면 뺌 (R10 → S-006 RS3-2)
+      stuck: null, cleared: false,
+      overlay: null,
+      sol: null, hintUI: null,   // S-203
+    };
+    if (hintJob) { hintJob.cancelled = true; hintJob = null; }
+    const size = R.parse(b).length;
+    const colors = new Set(b.replace(/[^A-Z]/g, '').split('')).size;
+    log('S-001', 'stage_start', { stage, size, colors, source: source === 'initial' ? 'new' : source, difficulty: stage === 0 ? null : stageData(stage).hard ? 'hard' : 'normal' });
+  }
+
+  function startStage(stage, source) {
+    const data = stageData(stage);
+    newGame(stage, data.board, source);
+    state.game.sol = minSolution(data.board);
+    if (source === 'saved' && state.saved && state.saved.stage === stage) {
+      for (const d of state.saved.dirs) applySwipe(d, { quiet: true });   // 방향 목록 재생으로 복원 (S-201 SV1)
+    } else {
+      if (!isLab(stage)) state.saved = { stage, dirs: [] };                // S-201 SV2: 스테이지 시작 (실험 판은 저장 안 함, S-205 LB3)
+      if (data.intro) { state.game.overlay = data.intro; log('S-001', 'overlay_show', { id: `stage${stage}` }); }
+    }
+    checkStuck();
+    go('SC3');
+  }
+
+  // 한 번의 스와이프 처리. 상태는 바로 확정하고, 연출은 따로 재생한다 (R9: 건너뛰어도 결과가 같다)
+  function applySwipe(dir, opt = {}) {
+    const g = state.game;
+    const frames = [];
+    const [nb, steps] = R.swipe(R.parse(g.board), dir, frames);
+    if (!steps) { if (!opt.quiet) { log('S-001', 'move_none', { dir }); shake(dir); } return false; }   // R8
+    const prev = g.board;
+    g.hist.push({ board: g.board, score: g.score });
+    g.dirs.push(dir);
+    g.board = R.fmt(nb);
+    let swipePts = 0, groupsN = 0;
+    for (const s of steps) { swipePts += s.points; groupsN += s.n; }
+    g.score += swipePts;
+    g.combos.push(groupsN);
+    if (opt.quiet) return true;
+    log('S-001', 'move', { dir, moved: frames[0].moves.length });
+    for (const s of steps) {
+      log('S-001', 'groups_cleared', { k: s.k, n: s.n, combo: s.combo, sizes: s.sizes, colors: s.colors, points: s.points });
+      if (s.broken.length) log('S-106', 'wall_broken', { k: s.k, cells: s.broken });
+    }
+    if (steps.length) log('S-001', 'chain_end', { steps: steps.length, total_groups: groupsN, swipe_points: swipePts, score: g.score });
+    save('swipe');
+    if (R.cleared(nb)) {
+      g.cleared = true;
+      log('S-001', 'stage_clear', { stage: g.stage, score: g.score, swipes: g.dirs.length, combos: g.combos.filter(c => c > 0).sort((a, b) => b - a) });
+    } else checkStuck();
+    playFrames(prev, frames, () => {
+      updateHud();
+      if (g.cleared) after(T.clearEndMs, () => { if (state.game === g) clearStage(g.stage, g.dirs.length, g.score, g.combos); });
+    });
+    updateHud(true);
+    return true;
+  }
+
+  function undo() {
+    const g = state.game;
+    if (!g || g.cleared) return;
+    if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
+    if (!g.hist.length) { log('S-001', 'input_blocked', { screen: 'SC3', button: 'undo' }); return; }
+    cancelHint('undo');
+    finishAnim('undo');
+    const before = g.hist.length;
+    const h = g.hist.pop(); g.dirs.pop(); g.combos.pop();
+    g.board = h.board; g.score = h.score;
+    log('S-001', 'undo', { depth_before: before, depth_after: g.hist.length, score: g.score });
+    if (!g.hist.length) log('S-001', 'undo_disabled');
+    checkStuck();
+    save('undo');
+    drawBoard(g.board); updateHud();
+  }
+
+  // R11 막힘 판정 (개수 판정)
+  function checkStuck() {
+    const g = state.game;
+    const res = R.stuck(R.parse(g.board));
+    if (res.length) { if (!g.stuck) { g.stuck = res[0]; log('S-001', 'stuck', res[0]); } }
+    else if (g.stuck) { g.stuck = null; log('S-001', 'stuck_clear'); }
+    updateHud();
+  }
+
+  // R13 자동 저장 (지금은 메모리. S-201 채우기에서 기기에 쓴다)
+  function save(trigger) {
+    const g = state.game;
+    if (g.stage === 0 || isLab(g.stage)) return;     // 테스트 판·실험 판(S-205 LB3)은 저장하지 않음
+    state.saved = g.cleared ? null : { stage: g.stage, dirs: g.dirs.slice() };
+    log('S-201', 'save', { trigger, stage: g.stage, undo_depth: g.hist.length });
+  }
+
+// ---- 힌트 (S-203) ----
+  // ① 최소 해답 길 위면 바로 답 ② 아니면 지금 판부터 탐색(잘게 나눠 화면이 안 멈춤) ③ 시간 상한을 넘으면 해답 길까지 되돌리기 안내
+  const DIR_ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
+  let hintJob = null;      // 진행 중인 탐색 { cancelled }
+  const pts = steps => steps.reduce((a, s) => a + s.points, 0);
+  // 별 3개 해답 = 최소 스와이프 길 중 최고 점수 (S-203 H1·H4①). 층별 BFS에서 판마다 그 층 안 최고 점수 길만 남긴다.
+  // 임시 스테이지 데이터에 solutions가 없어서 시작할 때 구한다 (출시판은 S-202 데이터)
+  function minSolution(start) {
+    const info = new Map([[start, { p: null, d: null, s: 0, k: 0 }]]); let q = [start], k = 0;
+    while (q.length && info.size <= 200000) { const nq = []; let best = null; k++;
+      for (const b of q) { const bi = info.get(b);
+        for (const d of 'UDLR') {
+          const [nb, st] = R.swipe(R.parse(b), d); if (!st) continue;
+          const s = bi.s + pts(st);
+          if (R.cleared(nb)) { if (!best || s > best.s) best = { p: b, d, s }; continue; }
+          if (best || R.stuck(nb).length) continue;
+          const f = R.fmt(nb), o = info.get(f);
+          if (!o) { info.set(f, { p: b, d, s, k }); nq.push(f); } else if (o.k === k && s > o.s) Object.assign(o, { p: b, d, s });
+        } }
+      if (best) { const boards = [best.p], dirs = [best.d]; let x = best.p;
+        while (info.get(x).p !== null) { const xi = info.get(x); dirs.unshift(xi.d); x = xi.p; boards.unshift(x); }
+        return { boards, dirs, score: best.s }; }
+      q = nq; }
+    return null;
+  }
+  // 지금 판에서 클리어까지 최단 길 중 최고 점수 길의 첫 수 (H1). 결과 { dir } | { dead } | { timeout } | { cancelled }, 그리고 states
+  async function searchFirstMove(start, deadline, job) {
+    const first = new Map([[start, { fd: null, s: 0, k: 0 }]]); let q = [start], next = [], i = 0, k = 1, best = null, slice = performance.now();
+    while (q.length) {
+      for (; i < q.length; i++) {
+        const bi = first.get(q[i]);
+        for (const d of 'UDLR') {
+          const [nb, st] = R.swipe(R.parse(q[i]), d); if (!st) continue;
+          const fd = bi.fd || d, s = bi.s + pts(st);
+          if (R.cleared(nb)) { if (!best || s > best.s) best = { fd, s }; continue; }
+          if (best || R.stuck(nb).length) continue;
+          const f = R.fmt(nb), o = first.get(f);
+          if (!o) { first.set(f, { fd, s, k }); next.push(f); } else if (o.k === k && s > o.s) Object.assign(o, { fd, s });
+        }
+        if (first.size > 200000) return { timeout: true, states: first.size };
+        if (performance.now() - slice > 8) {        // 8ms마다 화면에 양보 (H5)
+          await new Promise(r => setTimeout(r, 0)); slice = performance.now();
+          if (job.cancelled) return { cancelled: true, states: first.size };
+          if (performance.now() > deadline) return { timeout: true, states: first.size };
+        }
+      }
+      if (best) return { dir: best.fd, states: first.size };
+      q = next; next = []; i = 0; k++;
+    }
+    return { dead: true, states: first.size };
+  }
+  function cancelHint(by) {
+    if (hintJob) { hintJob.cancelled = true; hintJob = null; log('S-203', 'hint_discarded', { by }); }
+    const g = state.game;
+    if (g && g.hintUI) { g.hintUI = null; log('S-203', 'hint_hidden', { by }); drawHint(); updateHud(); }
+  }
+  async function requestHint() {
+    const g = state.game;
+    if (state.screen !== 'SC3' || !g || g.cleared) return null;
+    if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return null; }
+    if (hintJob) return null;                        // 이미 찾는 중
+    finishAnim('hint');
+    log('S-203', 'hint_request', { board: g.board, undo_depth: g.hist.length });
+    const t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
+    const sol = g.sol, onPath = b => sol ? sol.boards.indexOf(b) : -1;
+    const show = (ui, fields) => {
+      g.hintUI = ui;
+      log('S-203', ui.type === 'arrow' ? 'hint_shown' : 'hint_undo', ui.type === 'arrow' ? { dir: ui.dir, ...fields, ms: ms() } : { n: ui.n, ...fields, ms: ms() });
+      drawHint(); updateHud(); return ui;
+    };
+    // ①
+    const k = onPath(g.board);
+    if (k >= 0) return show({ type: 'arrow', dir: sol.dirs[k] }, { source: 'solution', states: 0 });
+    // ②
+    const job = hintJob = { cancelled: false };
+    const deadline = performance.now() + T.hintBudgetMs;
+    let states = 0, res = { timeout: true };
+    if (T.hintBudgetMs > 0) { res = await searchFirstMove(g.board, deadline, job); states += res.states; }
+    if (res.cancelled || job.cancelled || state.game !== g) return null;
+    if (res.dir) { hintJob = null; return show({ type: 'arrow', dir: res.dir }, { source: 'search', states }); }
+    if (res.dead) {   // H3: 되돌리기 기록을 거슬러 처음 만나는 풀 수 있는 판
+      for (let n = 1; n <= g.hist.length; n++) {
+        const b = g.hist[g.hist.length - n].board;
+        if (onPath(b) >= 0) { hintJob = null; return show({ type: 'undo', n }, { reason: 'dead', states }); }
+        const r2 = await searchFirstMove(b, deadline, job); states += r2.states;
+        if (r2.cancelled || job.cancelled || state.game !== g) return null;
+        if (r2.dir) { hintJob = null; return show({ type: 'undo', n }, { reason: 'dead', states }); }
+        if (r2.timeout) break;
+      }
+    }
+    // ③ 시간 초과: 해답 길 위의 가장 최근 판까지
+    hintJob = null;
+    let n = 1;
+    while (n < g.hist.length && onPath(g.hist[g.hist.length - n].board) < 0) n++;
+    return show({ type: 'undo', n: Math.min(n, g.hist.length) }, { reason: 'timeout', states });
+  }
+  function drawHint() {
+    const wrap = document.getElementById('board');
+    if (!wrap) return;
+    wrap.querySelector('.hintarrow')?.remove();
+    const ui = state.game?.hintUI;
+    if (ui && ui.type === 'arrow') { const a = document.createElement('div'); a.className = 'hintarrow'; a.textContent = DIR_ARROW[ui.dir]; wrap.appendChild(a); }
+  }
+
+
+  // ---- 연출 (R6, R9) ----
+  let timers = [], playing = false;
+  const after = (ms, fn) => { const id = setTimeout(fn, state.anim.on ? ms / state.anim.speed : 0); timers.push(id); return id; };
+  function finishAnim(by) {
+    if (!playing) return;
+    timers.forEach(clearTimeout); timers = []; playing = false;
+    log('S-001', 'anim_skipped', { by });
+    if (state.game) { drawBoard(state.game.board); updateHud(); if (state.game.cleared) after(T.clearEndMs, () => clearStage(state.game.stage, state.game.dirs.length, state.game.score, state.game.combos)); }
+  }
+
+  const view = { n: 0, cell: 0, ids: null, statics: null, layer: null };
+  function drawBoard(board) {
+    const wrap = document.getElementById('board');
+    if (!wrap) return;
+    const b = R.parse(board), n = b.length;
+    const size = Math.min(wrap.clientWidth, wrap.clientHeight || wrap.clientWidth);
+    view.n = n; view.cell = Math.floor(size / n);
+    const shaped = board.includes('_');
+    wrap.innerHTML = `<div class="layer${shaped ? ' shaped' : ''}" style="width:${view.cell * n}px;height:${view.cell * n}px"></div>`;
+    view.layer = wrap.firstChild;
+    if (shaped) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (b[r][c] !== '_') {   // S-107 BS3: 판 밖은 그리지 않음
+      const f = document.createElement('div'); f.className = 'floor'; f.style.cssText = `left:${c * view.cell}px;top:${r * view.cell}px;width:${view.cell}px;height:${view.cell}px`; view.layer.appendChild(f); }
+    view.ids = b.map(r => r.map(() => null)); view.statics = b.map(r => r.map(() => null));
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const ch = b[r][c];
+      if (ch === '.' || ch === '_') continue;
+      const e = makeCell(ch, r, c);
+      if (R.isMovable(ch)) view.ids[r][c] = e; else view.statics[r][c] = e;
+    }
+    drawHint();
+  }
+  function makeCell(ch, r, c) {
+    const e = document.createElement('div');
+    const kind = ch === '#' ? 'wall' : ch === '%' ? 'crack' : ch === '*' ? 'rainbow' : R.isFixed(ch) ? `fixed c${ch.toUpperCase()}` : `c${ch}`;
+    e.className = `blk ${kind}`;
+    if (window.ART) { e.classList.add('art'); e.innerHTML = ART.svg(100, 100, ART.A.tile(ch)); }   // 아트 A 색종이 (docs/02-art.md, 임시)
+    e.style.width = e.style.height = view.cell + 'px';
+    place(e, r, c, false);
+    view.layer.appendChild(e);
+    return e;
+  }
+  function place(e, r, c, animate, ms) {
+    e.style.transition = animate ? `transform ${ms}ms cubic-bezier(.2,.8,.3,1.15)` : 'none';
+    e.style.transform = `translate(${c * view.cell}px, ${r * view.cell}px)`;
+  }
+
+  function playFrames(prevBoard, frames, done) {
+    if (!state.anim.on || !document.getElementById('board')) { drawBoard(state.game.board); done(); return; }
+    timers.forEach(clearTimeout); timers = [];
+    playing = true;
+    let t = 0;
+    for (const f of frames) {
+      if (f.type === 'slide') {
+        const dist = Math.max(1, ...f.moves.map(([r, c, rr, cc]) => Math.abs(rr - r) + Math.abs(cc - c)));
+        const ms = T.slideMs * Math.sqrt(dist) / state.anim.speed;
+        after(t, () => {
+          for (const [r, c, rr, cc] of f.moves) { const e = view.ids[r][c]; view.ids[r][c] = null; view.ids[rr][cc] = e; if (e) place(e, rr, cc, true, ms); }
+        });
+        t += ms * state.anim.speed;
+      } else {
+        after(t, () => {
+          for (const [r, c] of f.cells) { const e = view.ids[r][c]; view.ids[r][c] = null; if (e) { e.classList.add('pop'); setTimeout(() => e.remove(), T.clearMs); } }
+          for (const [r, c] of f.broken) { const e = view.statics[r][c]; view.statics[r][c] = null; if (e) { e.classList.add('pop'); setTimeout(() => e.remove(), T.clearMs); } }
+          feedback(f.n, f.k, f.combo);
+        });
+        t += T.clearMs;
+      }
+    }
+    after(t, () => { playing = false; drawBoard(state.game.board); done(); });
+  }
+
+  // R6 피드백: 그 단계까지의 콤보 수가 클수록 강해진다. 그림 없이 글자·흔들림·진동·소리로 (C2)
+  // R6-1: 점수 숫자 대신 "콤보 xc" (c≥2). c = 이번 스와이프에서 지금까지 지운 덩어리 수 (동시·연쇄 구분 없음)
+  const comboText = c => c >= 2 ? `콤보 x${c}` : '';
+  let audio = null;
+  function feedback(n, k, combo) {
+    const tier = Math.min(combo, 5);
+    const haptic = state.options.vibration && !!navigator.vibrate;
+    const sfx = state.options.sfx;
+    const text = comboText(combo);
+    log('S-001', 'feedback', { n, k, combo, tier, text, haptic, sfx });
+    if (text) {
+      const pop = document.createElement('div');
+      pop.className = `scorepop t${Math.min(tier, 5)}`;
+      pop.textContent = text;
+      document.querySelector('.gamezone')?.appendChild(pop);   // #board는 연출 끝에 다시 그려져 문구가 일찍 지워지므로 바깥에
+      setTimeout(() => pop.remove(), 700);
+    }
+    if (tier >= 2) { const wrap = document.getElementById('board'); wrap?.classList.remove('jolt'); void wrap?.offsetWidth; wrap?.classList.add('jolt'); }
+    if (haptic) { navigator.vibrate(20 + 15 * tier); log('S-005', 'haptic', { ms: 20 + 15 * tier }); }
+    if (sfx) { beep(330 * Math.pow(1.19, tier), 0.08 + 0.02 * tier); log('S-005', 'sfx_play', { id: `clear${tier}` }); }
+  }
+  function beep(freq, dur) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), gN = audio.createGain();
+      o.frequency.value = freq; o.type = 'triangle';
+      gN.gain.setValueAtTime(0.15, audio.currentTime); gN.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      o.connect(gN).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+    } catch (e) { /* 소리를 못 내도 진행에는 지장 없음 (P3) */ }
+  }
+  function shake(dir) {   // R8 헛스와이프: 그 방향으로 살짝 눌렸다 돌아옴
+    const wrap = document.getElementById('board');
+    if (!wrap || !state.anim.on) return;
+    const [dx, dy] = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] }[dir];
+    wrap.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${dx * 6}px,${dy * 6}px)` }, { transform: 'translate(0,0)' }], { duration: 160 });
+  }
+
+  // ---- 스와이프 입력 (R2) ----
+  function swipeRaw(dxPct, dyPct) {
+    const g = state.game;
+    if (state.screen !== 'SC3' || !g || g.cleared) return;
+    if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
+    if (Math.hypot(dxPct, dyPct) < T.minSwipePct) { log('S-001', 'swipe_ignored', { reason: 'too_short', dx: dxPct, dy: dyPct }); return; }
+    const dir = Math.abs(dxPct) >= Math.abs(dyPct) ? (dxPct > 0 ? 'R' : 'L') : (dyPct > 0 ? 'D' : 'U');
+    log('S-001', 'swipe', { dir, dx: dxPct, dy: dyPct });
+    swipeDir(dir);
+  }
+  function swipeDir(dir) {
+    const g = state.game;
+    if (state.screen !== 'SC3' || !g || g.cleared) return;
+    if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
+    cancelHint('swipe');   // S-203 H2, H5
+    finishAnim('swipe');     // R9
+    applySwipe(dir);
+  }
+  let down = null;
+  document.addEventListener('pointerdown', e => { if (state.screen === 'SC3' && e.target.closest('#board, .gamezone, .intro')) down = { x: e.clientX, y: e.clientY }; });
+  document.addEventListener('pointerup', e => {
+    if (!down) return;
+    const w = el.clientWidth;
+    const dx = Math.round((e.clientX - down.x) / w * 1000) / 10, dy = Math.round((e.clientY - down.y) / w * 1000) / 10;
+    down = null;
+    if (state.game?.overlay && Math.hypot(dx, dy) < T.minSwipePct) return dismissOverlay();
+    swipeRaw(dx, dy);
+  });
+  function dismissOverlay() {
+    const g = state.game;
+    if (!g?.overlay) return;
+    g.overlay = null; log('S-001', 'overlay_dismiss', { id: `stage${g.stage}` });
+    render();
+  }
+
+  // ---- 결과로 (S-006 RS1. 결과 화면 세부는 결과 채우기에서) ----
+  function clearStage(stage, swipes, score, combos = []) {
+    if (stage > 0 && !isLab(stage)) {
+      state.unlocked = Math.min(LAST_STAGE, Math.max(state.unlocked, stage + 1));
+      if (state.saved && state.saved.stage === stage) state.saved = null;
+    }
+    const d = stage === 0 ? null : stageData(stage), stars = starsFor(stage, swipes, score);
+    const before = state.best[stage];                                    // 최고 별 기록 (S-006 RS1-2, S-201)
+    if (stars != null && (before === undefined || stars > before)) state.best[stage] = stars;
+    if (!isLab(stage)) log('S-006', 'progress_update', { unlocked: state.unlocked, current: state.unlocked });
+    const newRecord = before !== undefined && stars != null && stars > before;   // RS3: 별 수 기준
+    const hint = resultHint(stage, swipes, combos, before !== undefined, stars);
+    state.result = { stage, swipes, score, best_before: before ?? null, stars, new_record: newRecord, hint };
+    log('S-006', 'result_enter', { stage, swipes, min_swipes: d?.minSwipes ?? null, score, star_score: d?.starScore ?? null, best_before: before ?? null, best_after: state.best[stage] ?? null, stars, new_record: newRecord,
+      combos: combos.filter(c => c > 0).sort((a, b) => b - a), hint: hint?.kind ?? null, hint_text: hint?.text ?? null });
+    go('SC6');
+    if (stars && state.options.sfx) for (let i = 0; i < stars; i++) setTimeout(() => beep(523 * Math.pow(1.26, i), 0.12), 250 + 220 * i);
+    if (stars && state.options.vibration && navigator.vibrate) setTimeout(() => navigator.vibrate(15 + 15 * stars), 250 + 220 * (stars - 1));
+  }
+
+  function mainStart() {   // S-003 M1
+    if (state.saved) { log('S-003', 'start_route', { rule: 'saved', stage: state.saved.stage }); return startStage(state.saved.stage, 'saved'); }
+    if (allCleared()) { log('S-003', 'start_route', { rule: 'all_clear' }); return go('SC7'); }
+    log('S-003', 'start_route', { rule: 'current', stage: state.unlocked });
+    startStage(state.unlocked, 'initial');
+  }
+
+  // ---- Android 뒤로 가기 (흐름도 3장 표). 시험판에서는 Esc 키 ----
+  function back() {
+    switch (state.screen) {
+      case 'SC1': log('S-001', 'input_blocked', { screen: 'SC1', reason: 'back' }); break;
+      case 'SC2': log('S-003', 'app_exit'); state.exited = true; render(); break;
+      case 'SC3': go('SC4'); break;
+      case 'SC4': if (state.confirm) { state.confirm = false; render(); } else go('SC3'); break;
+      case 'SC5': go(state.settingsFrom); break;
+      case 'SC6': go('SC2'); break;
+      case 'SC7': go('SC2'); break;
+      case 'LAB': go('SC2'); break;
+    }
+  }
+
+  // ---- 버튼 ----
+  const actions = {
+    start: () => mainStart(),
+    stages: () => go('SC7'),
+    lab: () => go('LAB'),
+    settings: () => { state.settingsFrom = state.screen; go('SC5'); },
+    pause: () => go('SC4'),
+    undo: () => undo(),
+    hint: () => requestHint(),
+    continue: () => go('SC3'),
+    restart: () => { state.confirm = true; render(); },
+    yes: () => state.game.stage === 0 ? (newGame(0, state.game.start, 'debug'), checkStuck(), go('SC3')) : startStage(state.game.stage, 'initial'),
+    no: () => { state.confirm = false; render(); },
+    main: () => go('SC2'),
+    vibration: () => toggle('vibration'), sfx: () => toggle('sfx'), bgm: () => toggle('bgm'),
+    close: () => go(state.screen === 'SC5' ? state.settingsFrom : 'SC2'),
+    next: () => { const s = state.result.stage; if (isLab(s) ? s - LAB_BASE < LAB.length : s < LAST_STAGE) startStage(s + 1, 'initial'); },
+    retry: () => state.result.stage === 0 ? go('SC2') : startStage(state.result.stage, 'initial'),
+  };
+  function toggle(key) {
+    state.options[key] = !state.options[key];
+    log('S-005', 'option_changed', { key, value: state.options[key] ? 'on' : 'off' });
+    render();
+  }
+  function tap(id) {
+    if (id === undefined) return dismissOverlay();          // S-001 Q29: 화면 탭
+    if (id.startsWith('stage ')) return pickStage(+id.slice(6));
+    if (id.startsWith('lab ')) { const k = +id.slice(4); if (k >= 1 && k <= LAB.length) return startStage(LAB_BASE + k, 'initial'); log('S-001', 'input_blocked', { screen: state.screen, button: id }); return; }
+    const btn = document.querySelector(`[data-id="${id}"]`);
+    if (!btn || btn.disabled) { log('S-001', 'input_blocked', { screen: state.screen, button: id }); return; }
+    actions[id]();
+  }
+  function pickStage(n) {   // S-007 SS4, SS5
+    if (n > state.unlocked) { log('S-007', 'stage_locked_tap', { stage: n }); return; }
+    startStage(n, state.saved && state.saved.stage === n ? 'saved' : 'initial');
+  }
+
+  // ---- 그리기 (꾸미지 않음) ----
+  const el = document.getElementById('app');
+  const b = (id, label, cls = '', disabled = false) => `<button data-id="${id}" class="${cls}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+
+  function gameHtml() {
+    const g = state.game;
+    // S-001 R1-1 난이도: 덩이 1마리 보통 / 2마리 어려움, 글자 없음
+    const diff = g.stage === 0 || !window.ART ? '' : `<span class="diff" data-id="difficulty">${ART.A.mascot('base', 'L').repeat(stageData(g.stage).hard ? 2 : 1)}</span>`;
+    return `<div class="screen"><div class="top"><span class="stagename">${diff}${stageLabel(g.stage)}</span>${b('pause', '일시정지')}</div>
+      <div class="gamezone"><div id="board"></div></div>
+      <div class="bottom"><div class="row">${b('undo', '되돌리기')}${b('hint', '힌트')}</div><div id="hintmsg"></div></div>
+      ${g.overlay ? `<div class="intro" data-id="intro"><div>${g.overlay}</div><small>탭하면 닫힙니다</small></div>` : ''}</div>`;
+  }
+  function updateHud(skipBoard) {
+    const g = state.game;
+    const u = document.querySelector('[data-id="undo"]');
+    if (u && g) { u.disabled = !g.hist.length || g.cleared; u.classList.toggle('hint', !!g.stuck || g.hintUI?.type === 'undo'); }
+    const m = document.getElementById('hintmsg');
+    if (m && g) m.textContent = g.hintUI?.type === 'undo' ? `${g.hintUI.n}번 되돌리세요` : '';
+  }
+
+  const screens = {
+    SC1: () => `<div class="screen"><div class="fill">로딩 중…</div></div>`,
+    SC2: () => `<div class="screen"><h1>메인</h1><div class="fill">${mascotHtml('sleep', 'rest')}</div>${window.PLAYLOG?.url && window.PLAYLOG?.entry ? '<div class="plnotice">익명 플레이 기록(스테이지별 시간·조작 수·별)을 밸런스 조정에 씁니다</div>' : ''}
+      <div class="bottom">${b('start', '게임 시작', 'big')}${b('stages', '스테이지')}${b('settings', '환경 설정')}${LAB.length ? b('lab', '실험실') : ''}</div></div>`,
+    SC3: () => gameHtml(),
+    SC4: () => gameHtml() + `<div class="overlay"><div class="panel"><h1>일시정지</h1>
+      ${state.confirm ? `<div>처음부터 다시 할까요?</div>${b('yes', '예')}${b('no', '아니오')}`
+        : `${b('continue', '계속하기', 'big')}${b('restart', '처음부터 다시')}${b('settings', '환경 설정')}${b('main', '메인으로')}`}</div></div>`,
+    SC5: () => `<div class="screen"><h1>환경 설정</h1><div class="fill"></div><div class="bottom">
+      ${['vibration', 'sfx', 'bgm'].map(k => b(k, `<span class="toggle"><span>${{ vibration: '진동', sfx: '효과음', bgm: '배경음악' }[k]}</span><span>${state.options[k] ? '켜짐' : '꺼짐'}</span></span>`)).join('')}
+      ${b('close', '닫기')}</div></div>`,
+    SC6: () => {
+      const r = state.result, lab = isLab(r.stage), last = lab ? r.stage - LAB_BASE >= LAB.length : r.stage >= LAST_STAGE;
+      return `<div class="screen"><h1>${stageLabel(r.stage)} 클리어</h1><div class="fill" style="flex-direction:column">
+        ${mascotHtml(r.stars === 3 ? 'happy' : r.hint ? 'curious' : 'base', r.stars === 3 ? 'I' : 'L')}
+        ${r.stars ? `<div class="stars s${r.stars}">${[1, 2, 3].map(i => `<span class="${i <= r.stars ? 'on' : 'off'}" style="animation-delay:${250 + 220 * (i - 1)}ms">${i <= r.stars ? '★' : '☆'}</span>`).join('')}</div>` : ''}
+        <div class="rswipes">${r.swipes}수로 클리어</div>
+        ${r.new_record ? '<div class="newbest">새 기록!</div>' : ''}
+        ${r.hint ? `<div class="rhint" style="animation-delay:${250 + 220 * r.stars}ms">${r.hint.text}</div>` : ''}</div><div class="bottom">
+        ${last ? b('next', lab ? '마지막 실험 판' : '모든 스테이지 클리어', 'big', true) : b('next', '다음 스테이지', 'big', r.stage === 0)}
+        ${b('retry', '다시 하기')}${b('main', '메인으로')}</div></div>`;
+    },
+    LAB: () => `<div class="screen"><h1>실험실</h1><div class="grid labgrid">${LAB.map((s, i) => { const st = state.best[LAB_BASE + i + 1];   // S-205 LB1
+      return `<button class="cell" data-id="lab ${i + 1}">${i + 1}${st ? `<span class="cstars s${st}">${starText(st)}</span>` : ''}<small>${s.name}</small></button>`; }).join('')}</div><div class="bottom">${b('close', '닫기')}</div></div>`,
+    SC7: () => {
+      let cells = '';
+      for (let n = 1; n <= LAST_STAGE; n++) {
+        const open = n <= state.unlocked, best = state.best[n];
+        const sub = !open ? '잠김' : state.saved && state.saved.stage === n ? '이어 하기' : '';   // 점수 숫자는 보여 주지 않음 (G7)
+        const st = open && best ? best : null;   // S-007 SS2: 저장된 최고 별
+        cells += `<button class="cell" data-id="stage ${n}">${n}${st ? `<span class="cstars s${st}">${starText(st)}</span>` : ''}<small>${sub}</small></button>`;
+      }
+      return `<div class="screen"><h1>스테이지 선택</h1><div class="grid">${cells}</div><div class="bottom">${b('close', '닫기')}</div></div>`;
+    },
+  };
+
+  function render() {
+    if (state.exited) { el.innerHTML = `<div class="exited">앱 종료됨<br>(시험판: 새로고침하면 다시 시작)</div>`; return; }
+    el.innerHTML = screens[state.screen]();
+    if (state.screen === 'SC3' || state.screen === 'SC4') { drawBoard(state.game.board); updateHud(); }
+  }
+
+  el.addEventListener('click', e => {
+    if (e.target.closest('.intro')) return;     // 오버레이는 pointerup 탭으로 닫음
+    const btn = e.target.closest('button[data-id]');
+    if (btn) tap(btn.dataset.id);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') back();
+    const k = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];   // 데스크톱 시험용
+    if (k) swipeDir(k);
+  });
+  window.addEventListener('resize', () => { if (state.game && (state.screen === 'SC3' || state.screen === 'SC4')) drawBoard(state.game.board); });
+
+  // ---- QA 명령어 (브라우저 콘솔). S-001 7장 등 ----
+  window.qa = {
+    logs, clear_logs: () => { logs.length = 0; },
+    tap, back,
+    swipe: d => swipeDir(d),
+    swipe_raw: (dx, dy) => swipeRaw(dx, dy),
+    undo: () => undo(),
+    load_board: (size, s) => { newGame(0, s, 'debug'); checkStuck(); if (state.screen !== 'SC3') go('SC3'); else render(); },
+    load_fixture: id => qa.load_board(4, window.TEMP_FIXTURES[id]),
+    load_stage: n => startStage(n, 'initial'),
+    replay: (n, dirs) => { startStage(n, 'initial'); dismissOverlay(); for (const d of dirs) { finishAnim('swipe'); applySwipe(d); } finishAnim('swipe'); },
+    anim: (m, x) => { if (m === 'speed') state.anim.speed = x; else state.anim.on = m === 'on'; },
+    set_option: (k, v) => { state.options[k === 'haptic' ? 'vibration' : k] = v === 'on'; },
+    screen: () => state.screen,
+    dump_ui: () => el.innerText,
+    dump_state: () => { const g = state.game; return { screen: state.screen, board: g?.board, score: g?.score, undo_depth: g?.hist.length, stuck: g?.stuck, overlay: !!g?.overlay, unlocked: state.unlocked, saved: state.saved }; },
+    set_progress: n => { state.unlocked = n; render(); },
+    // S-006 force_clear 스테이지 (수) (점수) (묶음): 빠진 값은 별 3개 길 값
+    force_clear: (stage, swipes, score, combos) => { const d = stage === 0 ? {} : stageData(stage);
+      clearStage(stage, swipes ?? d.minSwipes, score ?? d.starScore, combos ?? d.starCombos ?? []); },
+    set_best: (n, v) => { if (v === 'none') delete state.best[n]; else state.best[n] = v; render(); },   // 별 수 1~3
+    reload_app: () => location.reload(),
+    hint: () => requestHint(),
+    hint_nowait: () => { requestHint(); },
+    hint_budget: ms => { T.hintBudgetMs = ms; },
+    solution: n => minSolution(stageData(n).board),
+  };
+
+  go('SC1');
+  setTimeout(() => { log('S-002', 'title_ready', { first_run: true }); go('SC2'); }, 0);
+})();
+
+</script>
+</body>
+</html>
