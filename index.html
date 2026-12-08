@@ -226,6 +226,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 //   공통: 벽·기믹 없음, 시작 판에 지워질 덩어리·막힘 없음, 회전·반사·색 바꿈으로 같은 판 없음
 //   점수: 콤보 통합(2026-12-07) — 한 스와이프에서 m번째로 지운 덩어리 100×m
 //   별 기준(S-006 RS3-1, 2026-12-08): minSwipes 최소 스와이프, starScore 최소 수 길 중 최고 점수, starCombos 그 길의 콤보 묶음(큰 순, 결과 힌트 RS3-2)
+//   콤보 면제 구간(S-006 Q-9, 2026-12-08): 1~10은 starScore = 최소 수 길 중 가장 낮은 점수, starCombos = 그 길의 묶음 → 최소 수면 별 3개
 //   maxScore: 모든 길 중 최고 점수 (참고, 별에 쓰지 않음)
 //   15개 모두 dead 0 (어떤 순서로 밀어도 막히지 않음), 첫 수 4방향 모두 풀림
 //   balance 검토 반영(2026-12-07): 1·2·7·8·9·14 교체. 옛 14번 'R...G/..R../G.B../G.B../R...B'(400)은 16번 후보
@@ -240,15 +241,15 @@ window.TEMP_STAGES = [
   // 3: min 1, L2 200 / L3 300
   { board: 'G..G/...G/...R/.RR.', maxScore: 300, minSwipes: 1, starScore: 300, starCombos: [2], intro: '여러 덩어리를 한 번에 지우면 별을 더 받습니다' },
   // 4~5: 한 색 6개. min 1
-  { board: 'GG.G/.RR./G.G./..RG', maxScore: 600, minSwipes: 1, starScore: 600, starCombos: [3] },
+  { board: 'GG.G/.RR./G.G./..RG', maxScore: 600, minSwipes: 1, starScore: 300, starCombos: [2] },
   { board: 'GG.G/.RR./R..G/.G.G', maxScore: 600, minSwipes: 1, starScore: 600, starCombos: [3] },
   // 6~8: 2색. min 2. 셋 다 구조가 다름, 8은 처음으로 한 수 준비가 필요
-  { board: '...R/...R/G.G./R.G.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
-  { board: '.RG./.RG./...R/...G', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
+  { board: '...R/...R/G.G./R.G.', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },
+  { board: '.RG./.RG./...R/...G', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },
   { board: 'R.G./..../R.R./G.G.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
   // 9~11: 3색 처음. min 2. 9: L2 300 / 최고 600
-  { board: 'R.BG/RG../...G/RBB.', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },
-  { board: '..../BGRR/B.GG/.B.R', maxScore: 600, minSwipes: 2, starScore: 600, starCombos: [3] },
+  { board: 'R.BG/RG../...G/RBB.', maxScore: 600, minSwipes: 2, starScore: 400, starCombos: [2, 1] },
+  { board: '..../BGRR/B.GG/.B.R', maxScore: 600, minSwipes: 2, starScore: 400, starCombos: [2, 1] },
   { board: 'GRR./G.B./.GB./BR..', maxScore: 400, minSwipes: 2, starScore: 400, starCombos: [2, 1] },
   // 12: 5×5 처음, 2색. min 2
   { board: 'RG.../.G.../...../G...R/...R.', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },
