@@ -13,6 +13,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; backgr
 .screen h1 { font-size: 18px; margin: 0 0 8px; }
 .top { display: flex; justify-content: space-between; align-items: center; }
 .stagename { display: flex; align-items: center; gap: 6px; }
+.topbtns { display: flex; gap: 6px; }   /* S-001 R14: 처음부터 다시 + 일시정지 */
 .diff { display: flex; gap: 2px; }   /* S-001 R1-1 */
 .diff svg { height: 22px; width: auto; display: block; }
 .fill { flex: 1; display: flex; align-items: center; justify-content: center; color: #888; }
@@ -815,6 +816,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   function undo() {
     const g = state.game;
     if (!g || g.cleared) return;
+    if (state.confirm) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'confirm' }); return; }   // R14 확인 창
     if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
     if (!g.hist.length) { log('S-001', 'input_blocked', { screen: 'SC3', button: 'undo' }); return; }
     cancelHint('undo');
@@ -905,6 +907,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   async function requestHint() {
     const g = state.game;
     if (state.screen !== 'SC3' || !g || g.cleared) return null;
+    if (state.confirm) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'confirm' }); return null; }   // R14 확인 창
     if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return null; }
     if (hintJob) return null;                        // 이미 찾는 중
     finishAnim('hint');
@@ -1063,6 +1066,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   function swipeRaw(dxPct, dyPct) {
     const g = state.game;
     if (state.screen !== 'SC3' || !g || g.cleared) return;
+    if (state.confirm) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'confirm' }); return; }   // R14 확인 창
     if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
     if (Math.hypot(dxPct, dyPct) < T.minSwipePct) { log('S-001', 'swipe_ignored', { reason: 'too_short', dx: dxPct, dy: dyPct }); return; }
     const dir = Math.abs(dxPct) >= Math.abs(dyPct) ? (dxPct > 0 ? 'R' : 'L') : (dyPct > 0 ? 'D' : 'U');
@@ -1072,6 +1076,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   function swipeDir(dir) {
     const g = state.game;
     if (state.screen !== 'SC3' || !g || g.cleared) return;
+    if (state.confirm) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'confirm' }); return; }   // R14 확인 창
     if (g.overlay) { log('S-001', 'input_blocked', { screen: 'SC3', reason: 'overlay' }); return; }
     cancelHint('swipe');   // S-203 H2, H5
     finishAnim('swipe');     // R9
@@ -1126,8 +1131,8 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
     switch (state.screen) {
       case 'SC1': log('S-001', 'input_blocked', { screen: 'SC1', reason: 'back' }); break;
       case 'SC2': log('S-003', 'app_exit'); state.exited = true; render(); break;
-      case 'SC3': go('SC4'); break;
-      case 'SC4': if (state.confirm) { state.confirm = false; render(); } else go('SC3'); break;
+      case 'SC3': if (state.confirm) actions.no(); else go('SC4'); break;   // R14: 확인 창이 떠 있으면 확인 창만 닫기
+      case 'SC4': go('SC3'); break;
       case 'SC5': go(state.settingsFrom); break;
       case 'SC6': go('SC2'); break;
       case 'SC7': go('SC2'); break;
@@ -1145,9 +1150,10 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
     undo: () => undo(),
     hint: () => requestHint(),
     continue: () => go('SC3'),
-    restart: () => { state.confirm = true; render(); },
-    yes: () => state.game.stage === 0 ? (newGame(0, state.game.start, 'debug'), checkStuck(), go('SC3')) : startStage(state.game.stage, 'initial'),
-    no: () => { state.confirm = false; render(); },
+    restart: () => { finishAnim('restart'); state.confirm = true; log('S-001', 'confirm_show', { id: 'restart' }); render(); },   // R14: 연출을 끝내 판 확정 → 확인 창
+    yes: () => { log('S-001', 'confirm_close', { id: 'restart', result: 'yes' }); log('S-001', 'restart', { stage: state.game.stage }); state.confirm = false;
+      state.game.stage === 0 ? (newGame(0, state.game.start, 'debug'), checkStuck(), render()) : startStage(state.game.stage, 'initial'); },
+    no: () => { log('S-001', 'confirm_close', { id: 'restart', result: 'no' }); state.confirm = false; render(); },
     main: () => go('SC2'),
     vibration: () => toggle('vibration'), sfx: () => toggle('sfx'), bgm: () => toggle('bgm'),
     close: () => go(state.screen === 'SC5' ? state.settingsFrom : 'SC2'),
@@ -1180,14 +1186,17 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
     const g = state.game;
     // S-001 R1-1 난이도: 덩이 1마리 보통 / 2마리 어려움, 글자 없음
     const diff = g.stage === 0 || !window.ART ? '' : `<span class="diff" data-id="difficulty">${ART.A.mascot('base', 'L').repeat(stageData(g.stage).hard ? 2 : 1)}</span>`;
-    return `<div class="screen"><div class="top"><span class="stagename">${diff}${stageLabel(g.stage)}</span>${b('pause', '일시정지')}</div>
+    return `<div class="screen"><div class="top"><span class="stagename">${diff}${stageLabel(g.stage)}</span><span class="topbtns">${b('restart', '처음부터 다시', '', !g.hist.length || g.cleared)}${b('pause', '일시정지')}</span></div>
       <div class="gamezone"><div id="board"></div></div>
       <div class="bottom"><div class="row">${b('undo', '되돌리기')}${b('hint', '힌트')}</div><div id="hintmsg"></div></div>
-      ${g.overlay ? `<div class="intro" data-id="intro"><div>${g.overlay}</div><small>탭하면 닫힙니다</small></div>` : ''}</div>`;
+      ${g.overlay ? `<div class="intro" data-id="intro"><div>${g.overlay}</div><small>탭하면 닫힙니다</small></div>` : ''}
+      ${state.confirm && state.screen === 'SC3' ? `<div class="overlay" data-id="confirm"><div class="panel"><div>처음부터 다시 할까요?</div>${b('yes', '예')}${b('no', '아니오')}</div></div>` : ''}</div>`;
   }
   function updateHud(skipBoard) {
     const g = state.game;
     const u = document.querySelector('[data-id="undo"]');
+    const rs = document.querySelector('[data-id="restart"]');   // R14: 처음 배치·클리어 뒤 비활성
+    if (rs && g) rs.disabled = !g.hist.length || g.cleared;
     if (u && g) { u.disabled = !g.hist.length || g.cleared; u.classList.toggle('hint', !!g.stuck || g.hintUI?.type === 'undo'); }
     const m = document.getElementById('hintmsg');
     if (m && g) m.textContent = g.hintUI?.type === 'undo' ? `${g.hintUI.n}번 되돌리세요` : '';
@@ -1199,8 +1208,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
       <div class="bottom">${b('start', '게임 시작', 'big')}${b('stages', '스테이지')}${b('settings', '환경 설정')}${LAB.length ? b('lab', '실험실') : ''}</div></div>`,
     SC3: () => gameHtml(),
     SC4: () => gameHtml() + `<div class="overlay"><div class="panel"><h1>일시정지</h1>
-      ${state.confirm ? `<div>처음부터 다시 할까요?</div>${b('yes', '예')}${b('no', '아니오')}`
-        : `${b('continue', '계속하기', 'big')}${b('restart', '처음부터 다시')}${b('settings', '환경 설정')}${b('main', '메인으로')}`}</div></div>`,
+      ${b('continue', '계속하기', 'big')}${b('settings', '환경 설정')}${b('main', '메인으로')}</div></div>`,   // 처음부터 다시는 게임 화면으로 옮김 (S-001 R14)
     SC5: () => `<div class="screen"><h1>환경 설정</h1><div class="fill"></div><div class="bottom">
       ${['vibration', 'sfx', 'bgm'].map(k => b(k, `<span class="toggle"><span>${{ vibration: '진동', sfx: '효과음', bgm: '배경음악' }[k]}</span><span>${state.options[k] ? '켜짐' : '꺼짐'}</span></span>`)).join('')}
       ${b('close', '닫기')}</div></div>`,
