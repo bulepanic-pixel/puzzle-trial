@@ -644,7 +644,8 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
 (() => {
   const cfg = window.PLAYLOG || {};
   if (!cfg.url || !cfg.entry) return;                                   // 주소가 비면 꺼짐 (PL3·PL4)
-  const V = '2026-12-07';
+  const V = '2026-12-11';
+  let dev = 0;                                                          // S-204 PL2 dev / S-206 DV4: 이번 접속에서 개발자 기능을 썼는가
   const rid = () => Math.random().toString(36).slice(2, 10);
   let pid; try { pid = localStorage.getItem('playlog_pid') || (localStorage.setItem('playlog_pid', pid = rid()), pid); } catch { pid = rid(); }
   const sid = rid(), tries = {};
@@ -653,7 +654,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   const tick = () => { if (rec && since != null) { rec.ms += performance.now() - since; } since = rec && watching() ? performance.now() : null; };
   function send(end, extra = {}) {
     if (!rec) return; tick();
-    const row = { v: V, pid, sid, stage: rec.stage, end, sec: Math.round(rec.ms / 100) / 10, swipes: rec.swipes, undos: rec.undos, hints: rec.hints, stuck: rec.stuck, tries: rec.tries, ...extra };
+    const row = { v: V, pid, sid, stage: rec.stage, end, sec: Math.round(rec.ms / 100) / 10, swipes: rec.swipes, undos: rec.undos, hints: rec.hints, stuck: rec.stuck, tries: rec.tries, dev, ...extra };
     rec = null; since = null;
     window.qa?.logs?.push({ spec: 'S-204', ev: 'playlog_send', ...row }); console.log('[S-204] playlog_send', JSON.stringify(row));
     const body = new URLSearchParams({ [cfg.entry]: JSON.stringify(row) });
@@ -663,6 +664,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
     } catch { /* 막힌 곳에서는 조용히 실패 */ }
   }
   window.onGameLog = (spec, ev, f) => {
+    if (ev === 'dev_action') { dev = 1; return; }
     if (ev === 'stage_start') {
       if (rec) send('restart');
       tries[f.stage] = (tries[f.stage] || 0) + 1;
