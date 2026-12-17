@@ -450,7 +450,7 @@ window.LAB_STAGES = [
   const A = (() => {
     const P = {
       bg: '#F3EDE2', board: '#E4D9C6', slot: '#EBE2D3', ink: '#2A2833', sub: '#6E6873', paper: '#FBF7EF',
-      R: '#E8603F', Y: '#F4C04A', G: '#1F5A3E', B: '#3D63B8', kraft: '#A88962', kraftD: '#8A6D49', shadow: 'rgba(42,40,51,.22)',
+      R: '#E8603F', Y: '#F4C04A', G: '#1F5A3E', B: '#3D63B8', hatch: 'rgba(42,40,51,.55)', shadow: 'rgba(42,40,51,.22)',
     };
     // 구멍(오려 낸 기호). 구멍으로 판 색이 보인다
     const sym = (K, cx, cy, s, fill) => {
@@ -463,9 +463,14 @@ window.LAB_STAGES = [
     };
     const lifted = fill => `<rect x="9" y="10" width="86" height="86" rx="4" fill="${P.shadow}"/><rect x="5" y="5" width="86" height="86" rx="4" fill="${fill}"/>`;
     const flat = fill => `<rect x="7" y="7" width="86" height="86" rx="4" fill="${fill}"/>`;
+    // 벽: 판 색 바탕 + 먹 테두리 + 빗금. 색이 없어 블록으로 안 보인다 ("지나갈 수 없는 곳", 2026-12-17)
+    // 빗금은 칸 밖으로 넘치지 않게 직접 잘라 그린다 (clipPath id가 겹치지 않도록)
+    const hatchLines = (x0, y0, w, h, gap, sw) => { let d = ''; for (let t = gap; t < w + h; t += gap) { const ax = x0 + Math.max(0, t - h), ay = y0 + Math.min(h, t), bx = x0 + Math.min(w, t), by = y0 + Math.max(0, t - w); d += `M${ax} ${ay}L${bx} ${by}`; } return `<path d="${d}" stroke="${P.hatch}" stroke-width="${sw}"/>`; };
+    const wallTile = () => `<rect x="5" y="5" width="90" height="90" rx="3" fill="${P.board}"/>` + hatchLines(7, 7, 86, 86, 20, 5) + `<rect x="5" y="5" width="90" height="90" rx="3" fill="none" stroke="${P.ink}" stroke-width="4"/>`;
     const tile = k => {
-      if (k === '#') return `<rect x="5" y="5" width="90" height="90" rx="3" fill="${P.kraft}" stroke="${P.kraftD}" stroke-width="3"/>`;
-      if (k === '%') return tile('#') + `<path d="M5 36 L30 48 L46 30 L64 58 L95 62" fill="none" stroke="${P.bg}" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round"/><circle cx="5" cy="36" r="6" fill="${P.board}"/><circle cx="95" cy="62" r="6" fill="${P.board}"/>`;
+      if (k === '#') return wallTile();
+      // 금 간 벽: 빗금 벽에 절취선. 밝은 띠 위에 먹 점선이라 빗금 사이에서도 보인다
+      if (k === '%') return tile('#') + `<path d="M5 36 L30 48 L46 30 L64 58 L95 62" fill="none" stroke="${P.paper}" stroke-width="11" stroke-linejoin="round"/><path d="M5 36 L30 48 L46 30 L64 58 L95 62" fill="none" stroke="${P.ink}" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round"/><circle cx="5" cy="36" r="6" fill="${P.board}"/><circle cx="95" cy="62" r="6" fill="${P.board}"/>`;
       if (k === '*') return lifted(P.paper) + sym('R', 29, 29, .5, P.R) + sym('Y', 67, 30, .5, P.Y) + sym('G', 29, 67, .5, P.G) + sym('B', 67, 67, .5, P.B);
       const K = k.toUpperCase();
       if (k !== K) { // 고정: 그림자 없이 납작 + 압정 4개
@@ -506,10 +511,10 @@ window.LAB_STAGES = [
         return `<g transform="rotate(-9 ${X + 21} ${Y + 6})"><polygon points="${p}" transform="translate(3 3)" fill="${P.shadow}"/><polygon points="${p}" fill="${P.paper}" stroke="${P.ink}" stroke-width="2.6" stroke-linejoin="round"/>`
           + `<rect x="${X + 5}" y="${Y + 3}" width="${32}" height="${7}" rx="1.5" fill="${P.paper}" stroke="${P.ink}" stroke-width="2.6"/></g>`;
       } },
-      // 판지 모자: 벽(판지) 조각을 머리에 얹었다. 벽과 같은 색·테두리
-      box: { label: '판지 모자', draw: (X, Y) => {
-        const r = (dx, dy, f, st) => `<rect x="${X + 8 + dx}" y="${Y - 10 + dy}" width="28" height="16" rx="2" fill="${f}"${st ? ` stroke="${P.kraftD}" stroke-width="2.6"` : ''}/>`;
-        return `<g transform="rotate(7 ${X + 22} ${Y - 2})">${r(3, 3, P.shadow)}${r(0, 0, P.kraft, 1)}<path d="M${X + 9} ${Y - 4} H${X + 35}" stroke="${P.kraftD}" stroke-width="2.2"/></g>`;
+      // 벽 조각 모자: 벽 한 조각을 머리에 얹었다. 벽과 같은 무늬 (판 색 + 빗금 + 먹 테두리)
+      box: { label: '벽 조각 모자', draw: (X, Y) => {
+        const x = X + 8, y = Y - 10;
+        return `<g transform="rotate(7 ${X + 22} ${Y - 2})"><rect x="${x + 3}" y="${y + 3}" width="28" height="16" rx="2" fill="${P.shadow}"/><rect x="${x}" y="${y}" width="28" height="16" rx="2" fill="${P.board}"/>${hatchLines(x + 1, y + 1, 26, 14, 7, 2.2)}<rect x="${x}" y="${y}" width="28" height="16" rx="2" fill="none" stroke="${P.ink}" stroke-width="2.6"/></g>`;
       } },
       // 별 조각: 별 합계로 온 덩이라 별 하나를 달고 왔다. 오른쪽 위 모서리에 비스듬히
       star: { label: '별 조각', draw: (X, Y) => `<g transform="rotate(14 ${X + 35} ${Y - 2})"><polygon points="${starPts(X + 37, Y + 1, 13, 5.6)}" fill="${P.shadow}"/><polygon points="${starPts(X + 35, Y - 2, 13, 5.6)}" fill="${P.Y}"/></g>` },
@@ -550,7 +555,7 @@ window.LAB_STAGES = [
      * 색이 4개라 한 색(빨강)은 두 번 나온다 → 그 둘은 소품 유무로, 나머지는 색 + 소품 모양(삼각·사각·별·잘린 모서리)으로 구분 (색약) */
     const friends = [
       { id: 'red', color: 'R', acc: null, label: '처음 덩이 (빨강, 소품 없음)' },
-      { id: 'yellow', color: 'Y', acc: 'box', label: '노랑 덩이, 판지 모자' },
+      { id: 'yellow', color: 'Y', acc: 'box', label: '노랑 덩이, 벽 조각 모자' },
       { id: 'blue', color: 'B', acc: 'star', label: '파랑 덩이, 별 조각' },
       { id: 'green', color: 'G', acc: 'fold', label: '초록 덩이, 접힌 귀퉁이' },
       { id: 'red2', color: 'R', acc: 'hat', label: '빨강 덩이, 종이 고깔' },
