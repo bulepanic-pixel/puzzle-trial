@@ -252,6 +252,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
 //   maxScore: 모든 길 중 최고 점수 (참고, 별에 쓰지 않음)
 //   15개 모두 dead 0 (어떤 순서로 밀어도 막히지 않음), 첫 수 4방향 모두 풀림
 //   balance 검토 반영(2026-12-07): 1·2·7·8·9·14 교체. 옛 14번 'R...G/..R../G.B../G.B../R...B'(400)은 16번 후보
+// 2026-12-19: 벽 묶음(예전 51~80)을 31~60으로, 6×6 묶음(예전 31~50)을 61~80으로 자리 바꿈 (S-202 구간표, 사용자 결정). 판은 그대로
 // 101번 이후는 이 목록을 반복한다 (시험판 전용).
 window.TEMP_STAGES = [
   // ── 구간 1 "쉬움, 기믹 없음" (1~15) ──
@@ -299,66 +300,66 @@ window.TEMP_STAGES = [
   { board: '.GGR/BRB./.GR./...B', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [3] },   // 29: min 4, T2, 무작위 0.85
   // ── 30 어려운 판 ──
   { board: 'R..../BR.GB/B...G/R..../B.BBG', maxScore: 500, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1], hard: true },   // 30: min 4, T2, 무작위 0.823, 어려운 판
-  // ── 31~35 회복 ──
-  { board: 'R.B.../B..G.B/.....G/R...../....../..G..R', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 31: min 3, T1, 무작위 1, 6×6 처음
-  { board: '.GR.../B...../R.G.B./....B./.R..../B.BG.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 32: min 3, T2, 무작위 0.92
-  { board: '..BG./B.G../R.B.R/G..B./B.R.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 33: min 3, T2, 무작위 0.922
-  { board: '.B.R../...B../....../G....R/.RBG../..G...', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 34: min 3, T2, 무작위 0.917
-  { board: 'B..B./G..B./R..GB/BB.../.GRR.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 35: min 3, T2, 무작위 0.917
-  // ── 36~44 상승 ──
-  { board: '....B./R.R.../...B../.GB..B/B.RG../GB....', maxScore: 1000, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 36: min 3, T2, 무작위 0.75, 동시 3덩어리
-  { board: '.B.../...R./..B../.R.G./.GRBG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 37: min 3, T2, 무작위 0.821
-  { board: '..B..B/.....G/R..B../B...../B.R.GR/.BG...', maxScore: 500, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 38: min 3, T2, 무작위 0.82
-  { board: '...GB/GB.../.GB.R/.BR.B/B.R..', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 39: min 3, T2, 무작위 0.819
-  { board: 'BB...G/GR.R../....../R.G.../....../B.....', maxScore: 400, minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 40: min 4, T2, 무작위 0.821
-  { board: 'BG.B./B..B./R...G/GR.B./B...R', maxScore: 500, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1] },   // 41: min 4, T2, 무작위 0.74
-  { board: '....BG/...R../R.G.../B....G/.B...R/......', maxScore: 600, minSwipes: 4, starScore: 300, starCombos: [1, 1, 1] },   // 42: min 4, T2, 무작위 0.74
-  { board: '.B..../...G../B...../.GRBR./.....B/.G.BRB', maxScore: 700, minSwipes: 4, starScore: 700, starCombos: [3, 1] },   // 43: min 4, T2, 무작위 0.741
-  { board: 'B.GR./..BG./R..../.R..B/BGB.B', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [2, 2] },   // 44: min 4, T2, 무작위 0.737
+  // ── 31~37 벽 소개·적응 ──
+  { board: '...../...G./G...R/.G.../.RR.#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2], intro: '벽은 움직이지 않습니다. 블록은 벽 앞에서 멈춥니다', introTile: '#', introName: '벽' },   // 31: min 2, T1, 무작위 1, E1 벽 소개
+  { board: '..##../.R..../.....G/..RG../R...../G.....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 32: min 3, T2, 무작위 0.991
+  { board: '...GG/#RG../R#G../.R.../#....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 33: min 3, T2, 무작위 0.945
+  { board: '.R..R/#G.../G..../R#.../....G', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 34: min 3, T1, 무작위 1
+  { board: '..#.G./....G./..R#../..R#.R/.G..../......', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 35: min 4, T2, 무작위 1
+  { board: 'G#.../R.G../G...R/...../R..##', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 36: min 4, T2, 무작위 1
+  { board: '#G..../....../....R./.#..R./.....#/#G..RG', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 37: min 4, T2, 무작위 1
+  // ── 38~44 상승 ──
+  { board: '##G###/##.G##/GG..../RR.R../##..##/##..##', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 38: min 4, T2, 무작위 0.75
+  { board: 'R..G#/#..G./R..#R/.G.../.G...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 39: min 4, T2, 무작위 0.718
+  { board: '.G.G./.#R../..#G./R.R#./##...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 40: min 4, T2, 무작위 0.815
+  { board: '#...R#/..R.../....#./RG..../...GG./#.G..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 41: min 4, T2, 무작위 0.847
+  { board: '....../.....G/.R...#/R....#/.G.G../.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 42: min 4, T2, 무작위 0.957
+  { board: 'R..../.G.#./R.##G/.#.../..R.G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 43: min 4, T2, 무작위 0.969
+  { board: '...R#G/....R./....../.G.#../..G.R./..#...', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 44: min 4, T2, 무작위 1
   // ── 45 어려운 판 ──
-  { board: 'B...G./....../GB..BG/BR..../..B.R./RB....', maxScore: 500, minSwipes: 4, starScore: 500, starCombos: [2, 1, 1], hard: true },   // 45: min 4, T3, 무작위 0.55, 어려운 판
-  // ── 46~50 회복 ──
-  { board: '.B.../G..../GR.../..R../B.BRG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 46: min 3, T2, 무작위 0.953
-  { board: '....G./....../R.G..R/.B..RB/....../..G..B', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 47: min 3, T2, 무작위 0.953
-  { board: '..GGB/...../.B..G/....R/R.B.R', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 48: min 3, T2, 무작위 0.953
-  { board: 'B..RB./RG..../...B.B/B...../..G.../B...GR', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 49: min 3, T2, 무작위 0.953
-  { board: 'B..B./....B/GR.GR/R.BG./B..B.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 50: min 3, T2, 무작위 0.951
-  // ── 51~57 벽 소개·적응 ──
-  { board: '...../...G./G...R/.G.../.RR.#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2], intro: '벽은 움직이지 않습니다. 블록은 벽 앞에서 멈춥니다', introTile: '#', introName: '벽' },   // 51: min 2, T1, 무작위 1, E1 벽 소개
-  { board: '..##../.R..../.....G/..RG../R...../G.....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 52: min 3, T2, 무작위 0.991
-  { board: '...GG/#RG../R#G../.R.../#....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 53: min 3, T2, 무작위 0.945
-  { board: '.R..R/#G.../G..../R#.../....G', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 54: min 3, T1, 무작위 1
-  { board: '..#.G./....G./..R#../..R#.R/.G..../......', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 55: min 4, T2, 무작위 1
-  { board: 'G#.../R.G../G...R/...../R..##', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 56: min 4, T2, 무작위 1
-  { board: '#G..../....../....R./.#..R./.....#/#G..RG', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 57: min 4, T2, 무작위 1
-  // ── 58~64 상승 ──
-  { board: '##G###/##.G##/GG..../RR.R../##..##/##..##', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 58: min 4, T2, 무작위 0.75
-  { board: 'R..G#/#..G./R..#R/.G.../.G...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 59: min 4, T2, 무작위 0.718
-  { board: '.G.G./.#R../..#G./R.R#./##...', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 60: min 4, T2, 무작위 0.815
-  { board: '#...R#/..R.../....#./RG..../...GG./#.G..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 61: min 4, T2, 무작위 0.847
-  { board: '....../.....G/.R...#/R....#/.G.G../.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 62: min 4, T2, 무작위 0.957
-  { board: 'R..../.G.#./R.##G/.#.../..R.G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 63: min 4, T2, 무작위 0.969
-  { board: '...R#G/....R./....../.G.#../..G.R./..#...', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 64: min 4, T2, 무작위 1
-  // ── 65 어려운 판 ──
-  { board: '#.....#/......G/......./.R...../.#...../RRG..G./#.G...#', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2], hard: true },   // 65: min 4, T3, 무작위 0.52, 어려운 판
-  // ── 66~70 모양 판 (회복) ──
-  { board: '##...#/#R..../.....R/..G.../R..G.#/..G.##', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 66: min 2, T1, 무작위 1, 테두리 벽 모양 판
-  { board: '###.../###.../###.../...G.G/..R.R./.G.R.G', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 67: min 2, T2, 무작위 0.889
-  { board: '###RRG/###.../###.../G...../....../.GR...', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 68: min 2, T2, 무작위 0.9
-  { board: '#GG.#/R..R./...../...../#G.R#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 69: min 2, T2, 무작위 0.917
-  { board: '#....#/G...../.G..R./....../R...R#/#G...#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 70: min 2, T2, 무작위 0.9
-  // ── 71~79 상승 ──
-  { board: 'R.#...R/.G....G/G....../##...../......./.....R./.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 71: min 4, T2, 무작위 0.951
-  { board: '..#.../....R./..G.../..G.#G/.....R/.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 72: min 4, T2, 무작위 1
-  { board: '.R..##/..G.../....#R/RG#..G/..#.../#.....', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 73: min 4, T2, 무작위 1
-  { board: 'R...../....../....#./.G.#../R.RG../.#...G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 74: min 4, T2, 무작위 1
-  { board: '#...G./..RG.#/#....#/.R.#.G/....R./#.#..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 75: min 4, T2, 무작위 1
-  { board: '.R...#/.#..#./....../#.GG../...RG./.R..G.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 76: min 4, T3, 무작위 0.5
-  { board: '.###.../...R.../......./G....../......G/....#R./...R..G', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 77: min 4, T2, 무작위 1
-  { board: 'G..#../#..#../...#.#/R.#..R/.G...R/.G..#.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 78: min 4, T2, 무작위 1
-  { board: '...R.G./...#..#/#.R..../..#.GG./...#.../R....../.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 79: min 4, T2, 무작위 1
-  // ── 80 어려운 판 ──
-  { board: '##RG##/##..##/...G.G/G....R/##.###/##.R##', maxScore: 300, minSwipes: 6, starScore: 200, starCombos: [1, 1], hard: true },   // 80: min 6, T4, 무작위 0.342, 어려운 판
+  { board: '#.....#/......G/......./.R...../.#...../RRG..G./#.G...#', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2], hard: true },   // 45: min 4, T3, 무작위 0.52, 어려운 판
+  // ── 46~50 모양 판 (회복) ──
+  { board: '##...#/#R..../.....R/..G.../R..G.#/..G.##', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 46: min 2, T1, 무작위 1, 테두리 벽 모양 판
+  { board: '###.../###.../###.../...G.G/..R.R./.G.R.G', maxScore: 300, minSwipes: 2, starScore: 200, starCombos: [1, 1] },   // 47: min 2, T2, 무작위 0.889
+  { board: '###RRG/###.../###.../G...../....../.GR...', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 48: min 2, T2, 무작위 0.9
+  { board: '#GG.#/R..R./...../...../#G.R#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 49: min 2, T2, 무작위 0.917
+  { board: '#....#/G...../.G..R./....../R...R#/#G...#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2] },   // 50: min 2, T2, 무작위 0.9
+  // ── 51~59 상승 ──
+  { board: 'R.#...R/.G....G/G....../##...../......./.....R./.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 51: min 4, T2, 무작위 0.951
+  { board: '..#.../....R./..G.../..G.#G/.....R/.....R', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 52: min 4, T2, 무작위 1
+  { board: '.R..##/..G.../....#R/RG#..G/..#.../#.....', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 53: min 4, T2, 무작위 1
+  { board: 'R...../....../....#./.G.#../R.RG../.#...G', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 54: min 4, T2, 무작위 1
+  { board: '#...G./..RG.#/#....#/.R.#.G/....R./#.#..#', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 55: min 4, T2, 무작위 1
+  { board: '.R...#/.#..#./....../#.GG../...RG./.R..G.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 56: min 4, T3, 무작위 0.5
+  { board: '.###.../...R.../......./G....../......G/....#R./...R..G', maxScore: 300, minSwipes: 4, starScore: 300, starCombos: [2] },   // 57: min 4, T2, 무작위 1
+  { board: 'G..#../#..#../...#.#/R.#..R/.G...R/.G..#.', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 58: min 4, T2, 무작위 1
+  { board: '...R.G./...#..#/#.R..../..#.GG./...#.../R....../.......', maxScore: 300, minSwipes: 4, starScore: 200, starCombos: [1, 1] },   // 59: min 4, T2, 무작위 1
+  // ── 60 어려운 판 ──
+  { board: '##RG##/##..##/...G.G/G....R/##.###/##.R##', maxScore: 300, minSwipes: 6, starScore: 200, starCombos: [1, 1], hard: true },   // 60: min 6, T4, 무작위 0.342, 어려운 판
+  // ── 61~65 첫 6×6 (회복) ──
+  { board: 'R.B.../B..G.B/.....G/R...../....../..G..R', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 61: min 3, T1, 무작위 1, 6×6 처음
+  { board: '.GR.../B...../R.G.B./....B./.R..../B.BG.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 62: min 3, T2, 무작위 0.92
+  { board: '..BG./B.G../R.B.R/G..B./B.R.B', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 63: min 3, T2, 무작위 0.922
+  { board: '.B.R../...B../....../G....R/.RBG../..G...', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 64: min 3, T2, 무작위 0.917
+  { board: 'B..B./G..B./R..GB/BB.../.GRR.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 65: min 3, T2, 무작위 0.917
+  // ── 66~74 상승 ──
+  { board: '....B./R.R.../...B../.GB..B/B.RG../GB....', maxScore: 1000, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 66: min 3, T2, 무작위 0.75, 동시 3덩어리
+  { board: '.B.../...R./..B../.R.G./.GRBG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 67: min 3, T2, 무작위 0.821
+  { board: '..B..B/.....G/R..B../B...../B.R.GR/.BG...', maxScore: 500, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 68: min 3, T2, 무작위 0.82
+  { board: '...GB/GB.../.GB.R/.BR.B/B.R..', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 69: min 3, T2, 무작위 0.819
+  { board: 'BB...G/GR.R../....../R.G.../....../B.....', maxScore: 400, minSwipes: 4, starScore: 400, starCombos: [2, 1] },   // 70: min 4, T2, 무작위 0.821
+  { board: 'BG.B./B..B./R...G/GR.B./B...R', maxScore: 500, minSwipes: 4, starScore: 400, starCombos: [1, 1, 1, 1] },   // 71: min 4, T2, 무작위 0.74
+  { board: '....BG/...R../R.G.../B....G/.B...R/......', maxScore: 600, minSwipes: 4, starScore: 300, starCombos: [1, 1, 1] },   // 72: min 4, T2, 무작위 0.74
+  { board: '.B..../...G../B...../.GRBR./.....B/.G.BRB', maxScore: 700, minSwipes: 4, starScore: 700, starCombos: [3, 1] },   // 73: min 4, T2, 무작위 0.741
+  { board: 'B.GR./..BG./R..../.R..B/BGB.B', maxScore: 600, minSwipes: 4, starScore: 600, starCombos: [2, 2] },   // 74: min 4, T2, 무작위 0.737
+  // ── 75 어려운 판 ──
+  { board: 'B...G./....../GB..BG/BR..../..B.R./RB....', maxScore: 500, minSwipes: 4, starScore: 500, starCombos: [2, 1, 1], hard: true },   // 75: min 4, T3, 무작위 0.55, 어려운 판
+  // ── 76~80 회복 ──
+  { board: '.B.../G..../GR.../..R../B.BRG', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 76: min 3, T2, 무작위 0.953
+  { board: '....G./....../R.G..R/.B..RB/....../..G..B', maxScore: 400, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 77: min 3, T2, 무작위 0.953
+  { board: '..GGB/...../.B..G/....R/R.B.R', maxScore: 600, minSwipes: 3, starScore: 400, starCombos: [2, 1] },   // 78: min 3, T2, 무작위 0.953
+  { board: 'B..RB./RG..../...B.B/B...../..G.../B...GR', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 79: min 3, T2, 무작위 0.953
+  { board: 'B..B./....B/GR.GR/R.BG./B..B.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 80: min 3, T2, 무작위 0.951
   // ── 81~87 4색 소개·적응 ──
   { board: '.BY../YY.../.RB../.GR.G/RB.G.', maxScore: 700, minSwipes: 3, starScore: 700, starCombos: [3, 1] },   // 81: min 3, T1, 무작위 1, 4색 처음
   { board: 'G.Y../G.G../Y..YR/R..../BRBB.', maxScore: 500, minSwipes: 3, starScore: 500, starCombos: [2, 1, 1] },   // 82: min 3, T2, 무작위 0.93
