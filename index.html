@@ -50,8 +50,14 @@ button:disabled { opacity: .4; }
 @keyframes rise { to { transform: translateY(-40px); opacity: 0; } }
 button.hint { animation: hint 1.6s ease-in-out infinite; }   /* R11: 되돌리기만 부드럽게 강조 */
 @keyframes hint { 50% { background: #ffe9a8; } }
-.intro { position: absolute; inset: 0; user-select: none; touch-action: none; background: rgba(255,255,255,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px; font-size: 18px; }
-.intro small { color: #888; }
+.intro { position: absolute; inset: 0; user-select: none; touch-action: none; background: rgba(243,237,226,.55); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.introcard { background: #FBF7EF; border: 3px solid #2A2833; border-radius: 14px; padding: 18px 20px; max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 17px; box-shadow: 0 6px 0 rgba(42,40,51,.18); }
+.introcard b { font-size: 20px; }
+.introtile svg { width: 64px; height: 64px; display: block; }
+.intro small { color: #888; font-size: 13px; }
+/* S-001 R12-4 기믹 칸 반짝임 (.blk는 transform으로 자리를 잡으므로 안쪽 svg만 움직인다) */
+.blk.hl svg { animation: hlblink .45s ease-in-out 2; }
+@keyframes hlblink { 50% { transform: scale(1.12); filter: brightness(1.25) drop-shadow(0 0 6px #FFE04A); } }
 
 /* ---- 힌트 (S-203). 도형·글자만 (C2) ---- */
 .row { display: flex; gap: 10px; }
@@ -318,7 +324,7 @@ window.TEMP_STAGES = [
   { board: 'B..RB./RG..../...B.B/B...../..G.../B...GR', maxScore: 700, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 49: min 3, T2, 무작위 0.953
   { board: 'B..B./....B/GR.GR/R.BG./B..B.', maxScore: 600, minSwipes: 3, starScore: 600, starCombos: [2, 2] },   // 50: min 3, T2, 무작위 0.951
   // ── 51~57 벽 소개·적응 ──
-  { board: '...../...G./G...R/.G.../.RR.#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2], intro: '벽은 움직이지 않습니다. 블록은 벽 앞에서 멈춥니다' },   // 51: min 2, T1, 무작위 1, E1 벽 소개
+  { board: '...../...G./G...R/.G.../.RR.#', maxScore: 300, minSwipes: 2, starScore: 300, starCombos: [2], intro: '벽은 움직이지 않습니다. 블록은 벽 앞에서 멈춥니다', introTile: '#', introName: '벽' },   // 51: min 2, T1, 무작위 1, E1 벽 소개
   { board: '..##../.R..../.....G/..RG../R...../G.....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 52: min 3, T2, 무작위 0.991
   { board: '...GG/#RG../R#G../.R.../#....', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 53: min 3, T2, 무작위 0.945
   { board: '.R..R/#G.../G..../R#.../....G', maxScore: 300, minSwipes: 3, starScore: 200, starCombos: [1, 1] },   // 54: min 3, T1, 무작위 1
@@ -763,6 +769,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   const LAST_STAGE = 100;                // S-006 튜닝 값
   const T = {                            // 튜닝 값 (S-001 4장). 연출 시간은 "플레이로 조정" 항목의 시작값
     minSwipePct: 5,                      // 스와이프 최소 거리, 화면 너비 %
+    introBlinkCount: 2, introBlinkSec: 0.45,   // S-001 R12-4 기믹 칸 반짝임 (초기 제안값)
     slideMs: 110,                        // 미끄러짐 한 번
     clearMs: 220,                        // 줄 삭제 효과
     clearEndMs: 500,                     // 클리어 연출 후 결과로
@@ -778,6 +785,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   const state = {
     screen: null,
     unlocked: 1, best: {},
+    seenIntro: {},           // 본 안내: 카드를 닫은 스테이지 (S-001 R12-1, S-201 저장 항목)
     saved: null,             // 하던 판 { stage, dirs } (S-201 SV1. 지금은 메모리, 저장 채우기에서 기기에 씀)
     options: { vibration: true, sfx: true, bgm: true },
     game: null,              // 아래 newGame 참고
@@ -855,7 +863,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
       for (const d of state.saved.dirs) applySwipe(d, { quiet: true });   // 방향 목록 재생으로 복원 (S-201 SV1)
     } else {
       if (!isLab(stage)) state.saved = { stage, dirs: [] };                // S-201 SV2: 스테이지 시작 (실험 판은 저장 안 함, S-205 LB3)
-      if (data.intro) { state.game.overlay = data.intro; log('S-001', 'overlay_show', { id: `stage${stage}` }); }
+      if (data.intro && !state.seenIntro[stage]) { state.game.overlay = { text: data.intro, tile: data.introTile, name: data.introName }; log('S-001', 'overlay_show', { id: `stage${stage}` }); }   // R12-1 처음 한 번
     }
     checkStuck();
     go('SC3');
@@ -864,6 +872,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   // 한 번의 스와이프 처리. 상태는 바로 확정하고, 연출은 따로 재생한다 (R9: 건너뛰어도 결과가 같다)
   function applySwipe(dir, opt = {}) {
     const g = state.game;
+    stopHighlight();
     const frames = [];
     const [nb, steps] = R.swipe(R.parse(g.board), dir, frames);
     if (!steps) { if (!opt.quiet) { log('S-001', 'move_none', { dir }); shake(dir); } return false; }   // R8
@@ -1177,9 +1186,22 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
   function dismissOverlay() {
     const g = state.game;
     if (!g?.overlay) return;
+    const tile = g.overlay.tile;
     g.overlay = null; log('S-001', 'overlay_dismiss', { id: `stage${g.stage}` });
+    state.seenIntro[g.stage] = true; log('S-201', 'save', { trigger: 'intro', stage: g.stage });   // R12-1 닫으면 본 안내
     render();
+    if (tile) highlight(tile);
   }
+  // R12-4 기믹 소개 카드를 닫은 뒤 그 기믹 칸 반짝임. 입력을 막지 않고 스와이프하면 멈춤
+  let hlTimer = null;
+  function highlight(tile) {
+    const b = R.parse(state.game.board), els = [];
+    b.forEach((row, r) => row.forEach((ch, c) => { if (ch === tile) { const e = view.statics[r][c] || view.ids[r][c]; if (e) els.push(e); } }));
+    els.forEach(e => e.classList.add('hl'));
+    log('S-001', 'intro_highlight', { tile, cells: els.length });
+    hlTimer = setTimeout(stopHighlight, T.introBlinkCount * T.introBlinkSec * 1000 + 50);
+  }
+  function stopHighlight() { clearTimeout(hlTimer); hlTimer = null; document.querySelectorAll('.blk.hl').forEach(e => e.classList.remove('hl')); }
 
   // ---- 결과로 (S-006 RS1. 결과 화면 세부는 결과 채우기에서) ----
   function clearStage(stage, swipes, score, combos = []) {
@@ -1282,7 +1304,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
     return `<div class="screen"><div class="top"><span class="stagename">${diff}${stageLabel(g.stage)}</span><span class="topbtns">${b('restart', '처음부터 다시', '', !g.hist.length || g.cleared)}${b('pause', '일시정지')}</span></div>
       <div class="gamezone"><div id="board"></div></div>
       <div class="bottom"><div class="row">${b('undo', '되돌리기')}${b('hint', '힌트')}</div><div id="hintmsg"></div></div>
-      ${g.overlay ? `<div class="intro" data-id="intro"><div>${g.overlay}</div><small>탭하면 닫힙니다</small></div>` : ''}
+      ${g.overlay ? `<div class="intro" data-id="intro"><div class="introcard">${g.overlay.tile && window.ART ? `<div class="introtile" data-id="introtile">${ART.svg(100, 100, ART.A.tile(g.overlay.tile))}</div><b data-id="introname">${g.overlay.name}</b>` : ''}<div data-id="introtext">${g.overlay.text}</div><small>탭하면 닫힙니다</small></div></div>` : ''}
       ${state.confirm && state.screen === 'SC3' ? `<div class="overlay" data-id="confirm"><div class="panel"><div>처음부터 다시 할까요?</div>${b('yes', '예')}${b('no', '아니오')}</div></div>` : ''}</div>`;
   }
   function updateHud(skipBoard) {
@@ -1412,6 +1434,7 @@ window.PLAYLOG = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSdWzi9MTPncA8C
       clearStage(stage, swipes ?? d.minSwipes, score ?? d.starScore, combos ?? d.starCombos ?? []); },
     set_best: (n, v) => { if (v === 'none') delete state.best[n]; else state.best[n] = v; render(); },   // 별 수 1~3
     best: n => state.best[n],   // 최고 별 읽기 (S-206 QA)
+    reset_intro: () => { state.seenIntro = {}; },   // S-001 R12 QA
     set_saved: v => { state.saved = v ?? null; },   // 하던 판 지우기 (S-207 QA)
     reload_app: () => location.reload(),
     hint: () => requestHint(),
